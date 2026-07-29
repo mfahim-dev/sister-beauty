@@ -1,0 +1,68 @@
+{
+  "nav": {
+    "home": "Home",
+    "services": "Services",
+    "booking": "Booking",
+    "about": "About",
+    "contact": "Contact"
+  },
+"home": {
+    "title": "Sister Beauty",
+    "subtitle": "Lash extensions, lifts, and lamination in a calm studio setting.",
+    "cta": "Book an appointment",
+    "featuredTitle": "Featured Services",
+    "viewAll": "View all services →"
+  },
+  "services": {
+    "title": "Services",
+    "description": "Explore our lash and brow treatments, tailored to bring out your natural beauty."
+  },
+  "booking": {
+    "title": "Booking",
+    "description": "Choose a service and pick a time that works for you.",
+    "serviceLabel": "Service",
+    "selectService": "Select a service",
+    "dateLabel": "Date",
+    "datePlaceholder": "Select a date",
+    "availableTimes": "Available Times",
+    "loadingTimes": "Loading times...",
+    "noTimes": "No available times on this date.",
+    "firstNameLabel": "First Name",
+    "lastNameLabel": "Last Name",
+    "emailLabel": "Email",
+    "phoneLabel": "Phone",
+    "confirmButton": "Confirm Booking",
+    "successMessage": "Your booking is confirmed! We'll see you then.",
+    "genericError": "Something went wrong. Please try again.",
+    "errorService": "Please select a service.",
+    "errorDate": "Please select a date.",
+    "errorSlot": "Please select a time slot.",
+    "errorFirstNameRequired": "First name is required.",
+    "errorFirstNameShort": "First name is too short.",
+    "errorLastNameRequired": "Last name is required.",
+    "errorLastNameShort": "Last name is too short.",
+    "errorEmailRequired": "Email is required.",
+    "errorEmailInvalid": "Enter a valid email address.",
+    "errorPhoneRequired": "Phone number is required.",
+    "errorPhoneInvalid": "Enter a valid phone number."
+  },
+ "about": {
+    "title": "About",
+    "description": "Sister Beauty is run by Nayab & Nida, dedicated to gentle, precise lash and brow care in Rome.",
+    "story1": "Sister Beauty is a lash and brow studio based in Rome, founded by Nayab & Nida. We specialize in eyelash extensions and lash/brow lamination, using careful, precise techniques in a calm and welcoming setting.",
+    "story2": "Every treatment is done one-to-one, with close attention to detail and comfort — whether it's your first time trying lash extensions or you're a regular for your lamination refresh.",
+    "followIntro": "Follow along on Instagram for our latest work:"
+  },
+ "contact": {
+    "title": "Contact",
+    "description": "Get in touch to book an appointment or ask a question.",
+    "locationTitle": "Location",
+    "locationValue": "Rome, Italy",
+    "followTitle": "Follow",
+    "appointmentsTitle": "Appointments",
+    "appointmentsText": "Use the Booking page to reserve a time, or send us a DM on Instagram if you have any questions before booking."
+  },
+  "footer": {
+    "text": "Sister Beauty — Rome"
+  }
+}

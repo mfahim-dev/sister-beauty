@@ -1,0 +1,68 @@
+{
+  "nav": {
+    "home": "Home",
+    "services": "Servizi",
+    "booking": "Prenotazione",
+    "about": "Chi siamo",
+    "contact": "Contatti"
+  },
+"home": {
+    "title": "Sister Beauty",
+    "subtitle": "Extension, lift e laminazione ciglia in un ambiente rilassante.",
+    "cta": "Prenota un appuntamento",
+    "featuredTitle": "Servizi in Evidenza",
+    "viewAll": "Vedi tutti i servizi →"
+  },
+  "services": {
+    "title": "Servizi",
+    "description": "Scopri i nostri trattamenti per ciglia e sopracciglia, pensati per esaltare la tua bellezza naturale."
+  },
+  "booking": {
+    "title": "Prenotazione",
+    "description": "Scegli un servizio e l'orario più comodo per te.",
+    "serviceLabel": "Servizio",
+    "selectService": "Seleziona un servizio",
+    "dateLabel": "Data",
+    "datePlaceholder": "Seleziona una data",
+    "availableTimes": "Orari disponibili",
+    "loadingTimes": "Caricamento orari...",
+    "noTimes": "Nessun orario disponibile in questa data.",
+    "firstNameLabel": "Nome",
+    "lastNameLabel": "Cognome",
+    "emailLabel": "Email",
+    "phoneLabel": "Telefono",
+    "confirmButton": "Conferma Prenotazione",
+    "successMessage": "La tua prenotazione è confermata! Ti aspettiamo.",
+    "genericError": "Qualcosa è andato storto. Riprova.",
+    "errorService": "Seleziona un servizio.",
+    "errorDate": "Seleziona una data.",
+    "errorSlot": "Seleziona un orario.",
+    "errorFirstNameRequired": "Il nome è obbligatorio.",
+    "errorFirstNameShort": "Il nome è troppo corto.",
+    "errorLastNameRequired": "Il cognome è obbligatorio.",
+    "errorLastNameShort": "Il cognome è troppo corto.",
+    "errorEmailRequired": "L'email è obbligatoria.",
+    "errorEmailInvalid": "Inserisci un indirizzo email valido.",
+    "errorPhoneRequired": "Il numero di telefono è obbligatorio.",
+    "errorPhoneInvalid": "Inserisci un numero di telefono valido."
+  },
+  "about": {
+    "title": "Chi siamo",
+    "description": "Sister Beauty è gestito da Nayab & Nida, dedicate a una cura delicata e precisa di ciglia e sopracciglia a Roma.",
+    "story1": "Sister Beauty è uno studio per ciglia e sopracciglia con sede a Roma, fondato da Nayab & Nida. Siamo specializzate in extension ciglia e laminazione ciglia/sopracciglia, con tecniche precise e curate in un ambiente calmo e accogliente.",
+    "story2": "Ogni trattamento viene svolto uno a uno, con grande attenzione ai dettagli e al comfort — che sia la tua prima volta con le extension o un appuntamento di mantenimento per la laminazione.",
+    "followIntro": "Seguici su Instagram per i nostri ultimi lavori:"
+  },
+ "contact": {
+    "title": "Contatti",
+    "description": "Contattaci per prenotare un appuntamento o per qualsiasi domanda.",
+    "locationTitle": "Posizione",
+    "locationValue": "Roma, Italia",
+    "followTitle": "Seguici",
+    "appointmentsTitle": "Appuntamenti",
+    "appointmentsText": "Usa la pagina Prenotazione per riservare un orario, oppure scrivici un DM su Instagram se hai domande prima di prenotare."
+  },
+  "footer": {
+    "text": "Sister Beauty — Roma"
+  }
+}
