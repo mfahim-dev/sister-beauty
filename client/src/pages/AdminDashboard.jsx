@@ -1306,21 +1306,21 @@ export default function AdminDashboard() {
   };
 
   return (
-    <section className="min-h-screen bg-rosegold-50/60 px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
+    <section className="min-h-screen bg-rosegold-50/60 px-4 py-6 sm:px-6 md:px-6 lg:px-8 xl:px-10">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/20 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-30 bg-black/20 backdrop-blur-sm md:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
-      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 lg:flex-row lg:items-start">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 md:flex-row md:items-start">
         <aside
-          className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col justify-between border-r border-rosegold-200 bg-white/95 p-6 shadow-xl backdrop-blur transition duration-300 lg:sticky lg:top-6 lg:z-10 lg:h-[calc(100vh-3rem)] lg:w-64 lg:shrink-0 lg:self-start lg:translate-x-0 lg:rounded-2xl lg:border lg:border-rosegold-200 lg:bg-white/80 lg:shadow-sm lg:backdrop-blur ${
-            sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col justify-between border-r border-rosegold-200 bg-white/95 p-6 shadow-xl backdrop-blur transition duration-300 md:sticky md:top-6 md:z-10 md:h-[calc(100vh-3rem)] md:w-56 lg:w-64 md:shrink-0 md:self-start md:translate-x-0 md:rounded-2xl md:border md:border-rosegold-200 md:bg-white/80 md:shadow-sm md:backdrop-blur ${
+            sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
           }`}
         >
           <div>
-            <div className="flex items-center justify-between lg:justify-start">
+            <div className="flex items-center justify-between md:justify-start">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.35em] text-warmgrey">
                   Sister Beauty
@@ -1330,7 +1330,7 @@ export default function AdminDashboard() {
                 </h2>
               </div>
               <button
-                className="rounded-full p-2 text-warmgrey lg:hidden"
+                className="rounded-full p-2 text-warmgrey md:hidden"
                 onClick={() => setSidebarOpen(false)}
               >
                 <X size={18} />
@@ -1365,21 +1365,21 @@ export default function AdminDashboard() {
           <div className="mt-6 border-t border-rosegold-100 pt-4">
             <button
               onClick={logout}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-warmgrey transition hover:bg-rosegold-50 hover:text-wine lg:hidden"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-warmgrey transition hover:bg-rosegold-50 hover:text-wine md:hidden"
             >
               Log out
             </button>
-            <p className="hidden text-xs text-warmgrey lg:block">
+            <p className="hidden text-xs text-warmgrey md:block">
               © Sister Beauty Studio
             </p>
           </div>
         </aside>
 
         <div className="flex-1 w-full min-w-0 max-w-full">
-          <div className="flex items-center justify-between rounded-2xl border border-rosegold-200 bg-white/80 px-5 py-4 shadow-sm backdrop-blur lg:px-6">
+          <div className="flex items-center justify-between rounded-2xl border border-rosegold-200 bg-white/80 px-5 py-4 shadow-sm backdrop-blur md:px-6">
             <div className="flex items-center gap-3">
               <button
-                className="rounded-full border border-rosegold-200 p-2 text-warmgrey lg:hidden"
+                className="rounded-full border border-rosegold-200 p-2 text-warmgrey md:hidden"
                 onClick={() => setSidebarOpen(true)}
               >
                 <Menu size={18} />
