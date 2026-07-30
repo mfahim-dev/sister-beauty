@@ -9,9 +9,16 @@ async function connectDb() {
     return null;
   }
 
-  await mongoose.connect(mongoUri);
-  console.log("Connected to MongoDB");
-  return mongoose.connection;
+  try {
+    await mongoose.connect(mongoUri, {
+      serverSelectionTimeoutMS: 5000,
+    });
+    console.log("Connected to MongoDB successfully");
+    return mongoose.connection;
+  } catch (err) {
+    console.error("MongoDB connection error:", err.message);
+    return null;
+  }
 }
 
 module.exports = connectDb;
