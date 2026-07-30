@@ -1,25 +1,42 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router-dom";
 import PhoneInput, { isValidPhoneNumber } from "react-phone-number-input";
 import "react-phone-number-input/style.css";
-import api from "../api/axios";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
+import {
+  Sparkles,
+  Clock,
+  ShieldCheck,
+  Check,
+  CheckCircle2,
+  Printer,
+  FileText,
+} from "lucide-react";
+import api from "../api/axios";
+import ReceiptModal from "../components/ReceiptModal";
+import { siteConfig } from "../config/siteConfig";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const inputClass =
-  "w-full rounded-xl border border-rosegold-200 bg-white/80 px-4 py-3 text-ink transition focus:border-wine focus:outline-none focus:ring-2 focus:ring-wine/20";
+  "w-full rounded-xl border border-rosegold-200 bg-white/90 px-4 py-3 text-ink transition focus:border-wine focus:outline-none focus:ring-2 focus:ring-wine/20";
 
-const labelClass = "block text-xs font-semibold uppercase tracking-wider text-warmgrey mb-2";
+const labelClass =
+  "block text-xs font-semibold uppercase tracking-wider text-warmgrey mb-2";
 
 export default function Booking() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "it" ? "it" : "en";
+  const [searchParams] = useSearchParams();
+  const preselectedServiceId = searchParams.get("service");
 
   const [services, setServices] = useState([]);
-  const [selectedService, setSelectedService] = useState("");
+  const [selectedService, setSelectedService] = useState(
+    preselectedServiceId || ""
+  );
   const [date, setDate] = useState(null);
   const [slots, setSlots] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState("");
@@ -33,13 +50,52 @@ export default function Booking() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [status, setStatus] = useState(null);
   const [statusMessage, setStatusMessage] = useState("");
+  const [confirmedBooking, setConfirmedBooking] = useState(null);
+
+  const generateGoogleCalendarUrl = (b) => {
+    if (!b) return "#";
+    try {
+      let sName = "Beauty Treatment";
+      if (b.service) {
+        if (typeof b.service === "object") {
+          sName = typeof b.service.name === "string" ? b.service.name : (b.service.name?.en || b.service.name?.it || "Beauty Treatment");
+        } else if (typeof b.service === "string") {
+          sName = b.service;
+        }
+      }
+      const title = encodeURIComponent(`${siteConfig.brandName} — ${sName}`);
+      const ref = b.bookingReference || b._id || "";
+      const name = b.customerName || "";
+      const details = encodeURIComponent(`Appointment Ref: ${ref}\nClient: ${name}\nStudio: ${siteConfig.address}`);
+      const location = encodeURIComponent(siteConfig.address);
+      return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&details=${details}&location=${location}`;
+    } catch (e) {
+      return "#";
+    }
+  };
+
+  const formatLocalDate = (d) => {
+    if (!d) return "";
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
 
   useEffect(() => {
     api
       .get("/services")
-      .then((res) => setServices(res.data))
+      .then((res) => {
+        setServices(res.data);
+        if (
+          preselectedServiceId &&
+          res.data.some((s) => s._id === preselectedServiceId)
+        ) {
+          setSelectedService(preselectedServiceId);
+        }
+      })
       .catch(() => setServices([]));
-  }, []);
+  }, [preselectedServiceId]);
 
   useEffect(() => {
     if (!date) {
@@ -48,7 +104,7 @@ export default function Booking() {
     }
     setLoadingSlots(true);
     setSelectedSlot("");
-    const formatted = date.toISOString().split("T")[0];
+    const formatted = formatLocalDate(date);
     api
       .get(`/slots?date=${formatted}`)
       .then((res) => setSlots(res.data))
@@ -56,27 +112,67 @@ export default function Booking() {
       .finally(() => setLoadingSlots(false));
   }, [date]);
 
+  const activeServiceObject = services.find((s) => s._id === selectedService);
+  const activeSlotObject = slots.find((s) => s._id === selectedSlot);
+
+  const getServiceName = (s, l = lang) => {
+    if (!s) return "Beauty Treatment";
+    if (typeof s.name === "string") return s.name;
+    if (s.name) return s.name[l] || s.name.en || s.name.it || "Beauty Treatment";
+    return "Beauty Treatment";
+  };
+
   const validate = () => {
     const errors = {};
 
-    if (!selectedService) errors.service = t("booking.errorService");
-    if (!date) errors.date = t("booking.errorDate");
-    else if (!selectedSlot) errors.slot = t("booking.errorSlot");
+    if (!selectedService)
+      errors.service = t("booking.errorService") || "Please select a service.";
+    if (!date) errors.date = t("booking.errorDate") || "Please pick a date.";
+    else if (!selectedSlot)
+      errors.slot = t("booking.errorSlot") || "Please choose a time slot.";
 
-    if (!firstName.trim()) errors.firstName = t("booking.errorFirstNameRequired");
-    else if (firstName.trim().length < 2) errors.firstName = t("booking.errorFirstNameShort");
+    if (!firstName.trim())
+      errors.firstName =
+        t("booking.errorFirstNameRequired") || "First name is required.";
+    else if (firstName.trim().length < 2)
+      errors.firstName = t("booking.errorFirstNameShort") || "Name too short.";
 
-    if (!lastName.trim()) errors.lastName = t("booking.errorLastNameRequired");
-    else if (lastName.trim().length < 2) errors.lastName = t("booking.errorLastNameShort");
+    if (!lastName.trim())
+      errors.lastName =
+        t("booking.errorLastNameRequired") || "Last name is required.";
+    else if (lastName.trim().length < 2)
+      errors.lastName = t("booking.errorLastNameShort") || "Name too short.";
 
-    if (!email.trim()) errors.email = t("booking.errorEmailRequired");
-    else if (!EMAIL_REGEX.test(email.trim())) errors.email = t("booking.errorEmailInvalid");
+    if (!email.trim())
+      errors.email = t("booking.errorEmailRequired") || "Email is required.";
+    else if (!EMAIL_REGEX.test(email.trim()))
+      errors.email =
+        t("booking.errorEmailInvalid") || "Invalid email address.";
 
-    if (!phone) errors.phone = t("booking.errorPhoneRequired");
-    else if (!isValidPhoneNumber(phone)) errors.phone = t("booking.errorPhoneInvalid");
+    if (!phone)
+      errors.phone =
+        t("booking.errorPhoneRequired") || "Phone number is required.";
+    else if (!isValidPhoneNumber(phone))
+      errors.phone =
+        t("booking.errorPhoneInvalid") || "Invalid phone number length or format for the selected country.";
 
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
+  };
+
+  const handlePhoneChange = (val) => {
+    setPhone(val);
+    if (val && val.length > 5 && !isValidPhoneNumber(val)) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        phone: "Invalid number length for selected country.",
+      }));
+    } else {
+      setFieldErrors((prev) => ({
+        ...prev,
+        phone: undefined,
+      }));
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -88,15 +184,19 @@ export default function Booking() {
     }
 
     try {
-      await api.post("/bookings", {
+      const res = await api.post("/bookings", {
         customerName: `${firstName.trim()} ${lastName.trim()}`,
         customerEmail: email.trim(),
         customerPhone: phone,
         service: selectedService,
         slot: selectedSlot,
       });
+      setConfirmedBooking(res.data);
       setStatus("success");
-      setStatusMessage(t("booking.successMessage"));
+      setStatusMessage(
+        t("booking.successMessage") ||
+          "Your appointment has been booked successfully! We look forward to welcoming you."
+      );
       setFirstName("");
       setLastName("");
       setEmail("");
@@ -106,190 +206,596 @@ export default function Booking() {
       setFieldErrors({});
     } catch (err) {
       setStatus("error");
-      setStatusMessage(err.response?.data?.message || t("booking.genericError"));
+      setStatusMessage(
+        err.response?.data?.message ||
+          t("booking.genericError") ||
+          "Booking failed."
+      );
+    }
+  };
+
+  const [activeTab, setActiveTab] = useState("reserve");
+  const [lookupQuery, setLookupQuery] = useState("");
+  const [userBookings, setUserBookings] = useState([]);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupStatus, setLookupStatus] = useState("");
+  const [cancelStatus, setCancelStatus] = useState("");
+  const [viewReceiptBooking, setViewReceiptBooking] = useState(null);
+
+  const handleLookup = async (e) => {
+    e.preventDefault();
+    if (!lookupQuery.trim()) {
+      setLookupStatus("Please enter your Booking Reference Code (e.g. SB-8492) or Email.");
+      return;
+    }
+    setLookupLoading(true);
+    setLookupStatus("");
+    setCancelStatus("");
+    try {
+      const isEmail = EMAIL_REGEX.test(lookupQuery.trim());
+      const payload = isEmail
+        ? { email: lookupQuery.trim() }
+        : { referenceCode: lookupQuery.trim() };
+
+      const res = await api.post("/bookings/lookup", payload);
+      setUserBookings(res.data);
+      if (res.data.length === 0) {
+        setLookupStatus("No appointments found matching this reference code or email.");
+      }
+    } catch (err) {
+      setLookupStatus(err.response?.data?.message || "Failed to lookup bookings.");
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const handleCancelBooking = async (refOrId) => {
+    setCancelStatus("");
+    try {
+      const res = await api.post("/bookings/cancel-client", {
+        referenceCode: refOrId,
+      });
+      setCancelStatus(res.data.message || "Appointment cancelled free of charge.");
+      const isEmail = EMAIL_REGEX.test(lookupQuery.trim());
+      const payload = isEmail
+        ? { email: lookupQuery.trim() }
+        : { referenceCode: lookupQuery.trim() };
+      const updated = await api.post("/bookings/lookup", payload);
+      setUserBookings(updated.data);
+    } catch (err) {
+      setCancelStatus(err.response?.data?.message || "Failed to cancel appointment.");
     }
   };
 
   return (
-    <section className="mx-auto max-w-3xl px-6 py-20">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-      >
-        <h1 className="font-display text-4xl font-medium tracking-tight text-ink">
-          {t("booking.title")}
-        </h1>
-        <p className="mt-4 text-warmgrey">{t("booking.description")}</p>
-      </motion.div>
+    <div className="space-y-12 pb-20 pt-6 lg:pb-28">
+      {/* Receipt Modal */}
+      {viewReceiptBooking && (
+        <ReceiptModal
+          booking={viewReceiptBooking}
+          onClose={() => setViewReceiptBooking(null)}
+        />
+      )}
 
-      <motion.form
-        onSubmit={handleSubmit}
-        noValidate
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.15 }}
-        className="mt-10 space-y-6 rounded-2xl border border-rosegold-200 bg-white/70 p-8 shadow-sm backdrop-blur"
-      >
-        {/* Service select */}
-        <div>
-          <label className={labelClass}>{t("booking.serviceLabel")}</label>
-          <select
-            value={selectedService}
-            onChange={(e) => setSelectedService(e.target.value)}
-            className={`${inputClass} custom-select cursor-pointer`}
-          >
-            <option value="">{t("booking.selectService")}</option>
-            {services.map((s) => (
-              <option key={s._id} value={s._id}>
-                {s.name[lang]} — ${s.price} ({s.durationMinutes} min)
-              </option>
-            ))}
-          </select>
-          {fieldErrors.service && (
-            <p className="mt-1 text-sm text-wine">{fieldErrors.service}</p>
-          )}
-        </div>
+      {/* Header Banner */}
+      <section className="mx-auto max-w-[1600px] px-4 sm:px-6 md:px-10">
+        <div className="rounded-3xl border border-rosegold-200 bg-gradient-to-br from-rosegold-50 via-white to-rosegold-100/60 p-6 sm:p-8 md:p-12 shadow-sm backdrop-blur">
+          <div className="max-w-2xl space-y-4">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-rosegold-200 bg-white px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-wine shadow-xs">
+              <Sparkles size={13} className="text-wine" />
+              Online Reservation Portal
+            </span>
+            <h1 className="font-display text-4xl font-medium tracking-tight text-ink sm:text-5xl">
+              {t("booking.title") || "Reserve Your Studio Appointment"}
+            </h1>
+            <p className="text-base text-warmgrey">
+              {t("booking.description") ||
+                "Select your desired treatment and date to instantly lock in your appointment."}
+            </p>
+          </div>
 
-        {/* Date picker */}
-        <div>
-          <label className={labelClass}>{t("booking.dateLabel")}</label>
-          <DatePicker
-            selected={date}
-            onChange={(d) => setDate(d)}
-            minDate={new Date()}
-            placeholderText={t("booking.datePlaceholder")}
-            className={inputClass}
-            wrapperClassName="w-full"
-          />
-          {fieldErrors.date && (
-            <p className="mt-1 text-sm text-wine">{fieldErrors.date}</p>
-          )}
-        </div>
-
-        {/* Slots */}
-        <AnimatePresence>
-          {date && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.3 }}
+          {/* Sub-Navigation Tabs */}
+          <div className="mt-8 flex flex-wrap gap-3 border-t border-rosegold-200/60 pt-6">
+            <button
+              onClick={() => setActiveTab("reserve")}
+              className={`rounded-full px-5 py-2.5 text-xs font-semibold tracking-wide transition ${
+                activeTab === "reserve"
+                  ? "bg-wine text-white shadow-sm"
+                  : "bg-white/90 text-warmgrey border border-rosegold-200 hover:border-wine hover:text-wine"
+              }`}
             >
-              <label className={labelClass}>{t("booking.availableTimes")}</label>
-              {loadingSlots && (
-                <p className="mt-2 text-sm text-warmgrey">{t("booking.loadingTimes")}</p>
+              Reserve New Appointment
+            </button>
+            <button
+              onClick={() => setActiveTab("lookup")}
+              className={`rounded-full px-5 py-2.5 text-xs font-semibold tracking-wide transition ${
+                activeTab === "lookup"
+                  ? "bg-wine text-white shadow-sm"
+                  : "bg-white/90 text-warmgrey border border-rosegold-200 hover:border-wine hover:text-wine"
+              }`}
+            >
+              Lookup / Cancel via Reference Code (Free)
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Main Booking / Lookup Container */}
+      <section className="mx-auto max-w-[1600px] px-4 sm:px-6 md:px-10">
+        {activeTab === "lookup" ? (
+          <div className="mx-auto max-w-2xl rounded-3xl border border-rosegold-200 bg-white/80 p-8 shadow-sm backdrop-blur">
+            <h2 className="font-display text-2xl font-medium text-ink">
+              Manage Appointment or Cancel
+            </h2>
+            <p className="mt-2 text-sm text-warmgrey">
+              Enter your Booking Reference Code (e.g. <strong className="text-wine">SB-8492</strong>) or Email address to view your details, download your receipt, or cancel free of charge.
+            </p>
+
+            <form onSubmit={handleLookup} className="mt-6 space-y-4">
+              <div>
+                <label className={labelClass}>Booking Reference Code or Email</label>
+                <input
+                  type="text"
+                  value={lookupQuery}
+                  onChange={(e) => setLookupQuery(e.target.value)}
+                  className={inputClass}
+                  placeholder="e.g. SB-8492 or email@example.com"
+                  required
+                />
+              </div>
+
+              {lookupStatus && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                  {lookupStatus}
+                </div>
               )}
-              {!loadingSlots && slots.length === 0 && (
-                <p className="mt-2 text-sm text-warmgrey">
-                  {t("booking.noTimes")}
-                </p>
+              {cancelStatus && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-800 font-medium">
+                  {cancelStatus}
+                </div>
               )}
-              <div className="mt-2 flex flex-wrap gap-2">
-                {slots.map((slot) => (
-                  <motion.button
-                    type="button"
-                    key={slot._id}
-                    whileHover={{ scale: 1.04 }}
-                    whileTap={{ scale: 0.97 }}
-                    onClick={() => setSelectedSlot(slot._id)}
-                    className={`rounded-full border px-4 py-2 text-sm transition ${
-                      selectedSlot === slot._id
-                        ? "border-wine bg-wine text-white"
-                        : "border-rosegold-200 text-ink hover:border-wine"
-                    }`}
-                  >
-                    {slot.startTime} - {slot.endTime}
-                  </motion.button>
+
+              <button
+                type="submit"
+                disabled={lookupLoading}
+                className="w-full rounded-full bg-wine py-3.5 text-sm font-medium text-white transition hover:bg-ink shadow-sm"
+              >
+                {lookupLoading ? "Searching..." : "Lookup Appointment"}
+              </button>
+            </form>
+
+            {userBookings.length > 0 && (
+              <div className="mt-8 border-t border-rosegold-100 pt-6 space-y-4">
+                <h3 className="font-display text-lg text-ink font-medium">Your Appointments</h3>
+                {userBookings.map((b) => (
+                  <div key={b._id} className="rounded-2xl border border-rosegold-200 bg-white/90 p-5 shadow-xs space-y-3">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <span className="inline-block rounded-full bg-rosegold-100 px-2.5 py-0.5 text-[11px] font-bold text-wine mb-1">
+                          Ref: {b.bookingReference || b._id}
+                        </span>
+                        <p className="font-medium text-ink">{getServiceName(b.service, lang)}</p>
+                        <p className="text-xs text-warmgrey">
+                          {b.slot?.date ? new Date(b.slot.date).toLocaleDateString() : ""} {b.slot?.startTime ? `at ${b.slot.startTime}` : ""}
+                        </p>
+                      </div>
+                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
+                        b.status === "cancelled" ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"
+                      }`}>
+                        {b.status}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setViewReceiptBooking(b)}
+                        className="flex-1 rounded-full border border-rosegold-200 bg-white py-2 text-xs font-semibold text-ink transition hover:border-wine hover:text-wine flex items-center justify-center gap-1.5"
+                      >
+                        <FileText size={14} />
+                        <span>Save Receipt</span>
+                      </button>
+
+                      {b.status !== "cancelled" && b.status !== "completed" && (
+                        <button
+                          type="button"
+                          onClick={() => handleCancelBooking(b.bookingReference || b._id)}
+                          className="flex-1 rounded-full border border-rose-200 bg-rose-50/50 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                        >
+                          Cancel Appointment (Free)
+                        </button>
+                      )}
+                    </div>
+                  </div>
                 ))}
               </div>
-              {fieldErrors.slot && (
-                <p className="mt-1 text-sm text-wine">{fieldErrors.slot}</p>
+            )}
+          </div>
+        ) : status === "success" && confirmedBooking ? (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.4 }}
+            className="mx-auto max-w-2xl rounded-3xl border border-emerald-200 bg-white/90 p-8 shadow-xl backdrop-blur text-center space-y-6"
+          >
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+              <CheckCircle2 size={36} />
+            </div>
+
+            <div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-rosegold-100 px-3 py-1 text-xs font-bold text-wine">
+                Ref Code: {confirmedBooking.bookingReference || confirmedBooking._id}
+              </span>
+              <h2 className="mt-3 font-display text-3xl font-medium text-ink sm:text-4xl">
+                Appointment Confirmed!
+              </h2>
+              <p className="mt-2 text-sm text-warmgrey">
+                Your appointment is locked in. Save your reference code or receipt below.
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-rosegold-200 bg-rosegold-50/50 p-6 text-left space-y-3 text-sm">
+              <div className="flex items-center justify-between border-b border-rosegold-200/60 pb-3">
+                <span className="text-warmgrey">Client:</span>
+                <span className="font-semibold text-ink">{confirmedBooking.customerName}</span>
+              </div>
+              <div className="flex items-center justify-between border-b border-rosegold-200/60 pb-3">
+                <span className="text-warmgrey">Treatment:</span>
+                <span className="font-semibold text-ink">{getServiceName(confirmedBooking.service, lang)}</span>
+              </div>
+              <div className="flex items-center justify-between border-b border-rosegold-200/60 pb-3">
+                <span className="text-warmgrey">Date & Time:</span>
+                <span className="font-semibold text-wine">
+                  {confirmedBooking.slot?.date ? new Date(confirmedBooking.slot.date).toLocaleDateString() : ""} {confirmedBooking.slot?.startTime ? `at ${confirmedBooking.slot.startTime}` : ""}
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-1">
+                <span className="font-display font-semibold text-ink">Total Due at Studio:</span>
+                <span className="font-display text-xl font-bold text-wine">€{confirmedBooking.service?.price || 0}</span>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setViewReceiptBooking(confirmedBooking)}
+                className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-wine px-6 py-3 text-xs font-semibold uppercase tracking-wider text-white shadow-md transition hover:bg-ink"
+              >
+                <FileText size={15} />
+                <span>Save Receipt</span>
+              </button>
+
+              <a
+                href={generateGoogleCalendarUrl(confirmedBooking)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-rosegold-200 bg-white px-6 py-3 text-xs font-semibold text-ink transition hover:border-wine hover:text-wine shadow-xs"
+              >
+                <span>Add to Google Calendar</span>
+              </a>
+
+              <a
+                href={`https://wa.me/${siteConfig.whatsappNumber}?text=${encodeURIComponent(`Hi ${siteConfig.brandName}, I booked appointment ${confirmedBooking.bookingReference || ''} for ${confirmedBooking.customerName}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-emerald-600 px-6 py-3 text-xs font-semibold text-white transition hover:bg-emerald-700 shadow-xs"
+              >
+                <span>Message Studio on WhatsApp</span>
+              </a>
+            </div>
+
+            <div className="pt-4 border-t border-rosegold-100">
+              <button
+                onClick={() => {
+                  setStatus(null);
+                  setConfirmedBooking(null);
+                }}
+                className="text-xs font-medium text-warmgrey underline underline-offset-4 hover:text-ink"
+              >
+                Book Another Appointment
+              </button>
+            </div>
+          </motion.div>
+        ) : (
+        <div className="grid gap-8 md:grid-cols-12 lg:items-start">
+          {/* Left Column: Booking Form (7 Cols) */}
+          <motion.form
+            onSubmit={handleSubmit}
+            noValidate
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5 }}
+            className="space-y-6 rounded-3xl border border-rosegold-200 bg-white/80 p-6 shadow-sm backdrop-blur sm:p-8 md:col-span-7"
+          >
+            {/* Step 1: Treatment Selection */}
+            <div>
+              <div className="flex items-center gap-2 mb-3">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-wine text-xs font-bold text-white">
+                  1
+                </span>
+                <label className="font-display text-lg text-ink font-medium">
+                  {t("booking.serviceLabel") || "Select Treatment"}
+                </label>
+              </div>
+              <select
+                value={selectedService}
+                onChange={(e) => setSelectedService(e.target.value)}
+                className={`${inputClass} custom-select cursor-pointer`}
+              >
+                <option value="">
+                  {t("booking.selectService") || "Choose a service..."}
+                </option>
+                {services.map((s) => (
+                  <option key={s._id} value={s._id}>
+                    {s.name?.[lang]} — €{s.price} ({s.durationMinutes} min)
+                  </option>
+                ))}
+              </select>
+              {fieldErrors.service && (
+                <p className="mt-1 text-xs text-wine">{fieldErrors.service}</p>
               )}
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
 
-        {/* First / Last name */}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className={labelClass}>{t("booking.firstNameLabel")}</label>
-            <input
-              type="text"
-              value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
-              className={inputClass}
-            />
-            {fieldErrors.firstName && (
-              <p className="mt-1 text-sm text-wine">{fieldErrors.firstName}</p>
-            )}
-          </div>
-          <div>
-            <label className={labelClass}>{t("booking.lastNameLabel")}</label>
-            <input
-              type="text"
-              value={lastName}
-              onChange={(e) => setLastName(e.target.value)}
-              className={inputClass}
-            />
-            {fieldErrors.lastName && (
-              <p className="mt-1 text-sm text-wine">{fieldErrors.lastName}</p>
-            )}
-          </div>
-        </div>
+            {/* Step 2: Date & Slot Selection */}
+            <div className="border-t border-rosegold-100 pt-6">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-wine text-xs font-bold text-white">
+                  2
+                </span>
+                <label className="font-display text-lg text-ink font-medium">
+                  {t("booking.dateLabel") || "Choose Date & Available Time"}
+                </label>
+              </div>
+              <DatePicker
+                selected={date}
+                onChange={(d) => setDate(d)}
+                minDate={new Date()}
+                placeholderText={
+                  t("booking.datePlaceholder") || "Pick appointment date"
+                }
+                className={inputClass}
+                wrapperClassName="w-full"
+              />
+              {fieldErrors.date && (
+                <p className="mt-1 text-xs text-wine">{fieldErrors.date}</p>
+              )}
 
-        {/* Email */}
-        <div>
-          <label className={labelClass}>{t("booking.emailLabel")}</label>
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className={inputClass}
-          />
-          {fieldErrors.email && (
-            <p className="mt-1 text-sm text-wine">{fieldErrors.email}</p>
-          )}
-        </div>
+              {/* Time Slots List */}
+              <AnimatePresence>
+                {date && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.3 }}
+                    className="mt-4"
+                  >
+                    <label className={labelClass}>
+                      {t("booking.availableTimes") || "Available Time Slots"}
+                    </label>
+                    {loadingSlots && (
+                      <p className="mt-2 text-xs text-warmgrey">
+                        {t("booking.loadingTimes") ||
+                          "Loading available slots..."}
+                      </p>
+                    )}
+                    {!loadingSlots && slots.length === 0 && (
+                      <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 text-xs text-amber-800">
+                        {t("booking.noTimes") ||
+                          "No slots open for this date. Please select another day."}
+                      </div>
+                    )}
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {slots.map((slot) => (
+                        <button
+                          type="button"
+                          key={slot._id}
+                          onClick={() => setSelectedSlot(slot._id)}
+                          className={`flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition ${
+                            selectedSlot === slot._id
+                              ? "border-wine bg-wine text-white shadow-xs"
+                              : "border-rosegold-200 bg-white text-ink hover:border-wine hover:text-wine"
+                          }`}
+                        >
+                          <Clock size={12} />
+                          <span>
+                            {slot.startTime} - {slot.endTime}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                    {fieldErrors.slot && (
+                      <p className="mt-1.5 text-xs text-wine">
+                        {fieldErrors.slot}
+                      </p>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
-        {/* Phone with country code */}
-        <div>
-          <label className={labelClass}>{t("booking.phoneLabel")}</label>
-          <PhoneInput
-            international
-            defaultCountry="IT"
-            limitMaxLength
-            value={phone}
-            onChange={setPhone}
-            className={inputClass}
-          />
-          {fieldErrors.phone && (
-            <p className="mt-1 text-sm text-wine">{fieldErrors.phone}</p>
-          )}
-        </div>
+            {/* Step 3: Client Details */}
+            <div className="border-t border-rosegold-100 pt-6">
+              <div className="flex items-center gap-2 mb-4">
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-wine text-xs font-bold text-white">
+                  3
+                </span>
+                <label className="font-display text-lg text-ink font-medium">
+                  Your Personal Details
+                </label>
+              </div>
 
-        <AnimatePresence>
-          {status && (
-            <motion.p
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className={status === "success" ? "text-green-700" : "text-wine"}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className={labelClass}>
+                    {t("booking.firstNameLabel") || "First Name"}
+                  </label>
+                  <input
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    className={inputClass}
+                    placeholder="Jane"
+                  />
+                  {fieldErrors.firstName && (
+                    <p className="mt-1 text-xs text-wine">
+                      {fieldErrors.firstName}
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className={labelClass}>
+                    {t("booking.lastNameLabel") || "Last Name"}
+                  </label>
+                  <input
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    className={inputClass}
+                    placeholder="Doe"
+                  />
+                  {fieldErrors.lastName && (
+                    <p className="mt-1 text-xs text-wine">
+                      {fieldErrors.lastName}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-4">
+                <label className={labelClass}>
+                  {t("booking.emailLabel") || "Email Address"}
+                </label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={inputClass}
+                  placeholder="jane@example.com"
+                />
+                {fieldErrors.email && (
+                  <p className="mt-1 text-xs text-wine">{fieldErrors.email}</p>
+                )}
+              </div>
+
+              <div className="mt-4">
+                <label className={labelClass}>
+                  {t("booking.phoneLabel") || "Phone Number"}
+                </label>
+                <PhoneInput
+                  international
+                  defaultCountry="IT"
+                  limitMaxLength
+                  value={phone}
+                  onChange={handlePhoneChange}
+                  className={inputClass}
+                />
+                {fieldErrors.phone && (
+                  <p className="mt-1 text-xs text-wine font-medium">
+                    {fieldErrors.phone}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Response Alerts */}
+            <AnimatePresence>
+              {status && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className={`rounded-xl border p-4 text-xs font-medium ${
+                    status === "success"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-rose-200 bg-rose-50 text-rose-800"
+                  }`}
+                >
+                  {statusMessage}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <button
+              type="submit"
+              className="w-full rounded-full bg-wine py-3.5 text-sm font-medium uppercase tracking-wider text-white shadow-md transition hover:bg-ink"
             >
-              {statusMessage}
-            </motion.p>
-          )}
-        </AnimatePresence>
+              {t("booking.confirmButton") || "Confirm Appointment Reservation"}
+            </button>
+          </motion.form>
 
-        <motion.button
-          type="submit"
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          className="w-full rounded-full bg-wine px-6 py-3 text-white font-medium transition hover:bg-ink sm:w-auto"
-        >
-          {t("booking.confirmButton")}
-        </motion.button>
-      </motion.form>
-    </section>
+          {/* Right Column: Live Booking Summary & Studio Guarantee (5 Cols) */}
+          <div className="space-y-6 md:col-span-5">
+            <div className="rounded-3xl border border-rosegold-200 bg-white/90 p-6 shadow-sm backdrop-blur sm:p-8">
+              <h2 className="font-display text-xl font-medium text-ink border-b border-rosegold-100 pb-4">
+                Reservation Summary
+              </h2>
+
+              <div className="mt-5 space-y-4 text-sm">
+                <div className="flex items-start justify-between gap-2 border-b border-rosegold-100/60 pb-3">
+                  <span className="text-warmgrey">Selected Treatment:</span>
+                  <span className="font-medium text-ink text-right">
+                    {activeServiceObject
+                      ? getServiceName(activeServiceObject, lang)
+                      : "None Selected"}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between border-b border-rosegold-100/60 pb-3">
+                  <span className="text-warmgrey">Duration:</span>
+                  <span className="font-medium text-ink">
+                    {activeServiceObject
+                      ? `${activeServiceObject.durationMinutes} Minutes`
+                      : "—"}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between border-b border-rosegold-100/60 pb-3">
+                  <span className="text-warmgrey">Date & Time:</span>
+                  <span className="font-medium text-wine">
+                    {date && activeSlotObject
+                      ? `${date.toLocaleDateString()} (${activeSlotObject.startTime})`
+                      : "Select Date & Slot"}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  <span className="font-display text-lg font-medium text-ink">
+                    Total Due at Studio:
+                  </span>
+                  <span className="font-display text-2xl font-bold text-wine">
+                    {activeServiceObject ? `€${activeServiceObject.price}` : "€0"}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Studio Guarantee */}
+            <div className="rounded-3xl border border-rosegold-200 bg-rosegold-50/60 p-6 space-y-3">
+              <div className="flex items-center gap-2 text-wine font-medium text-sm">
+                <ShieldCheck size={18} />
+                <span>Sister Beauty Studio Guarantee</span>
+              </div>
+              <ul className="space-y-2 text-xs text-warmgrey">
+                <li className="flex items-center gap-2">
+                  <Check size={14} className="text-emerald-700" />
+                  <span>No prepayment required — pay at your appointment.</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Check size={14} className="text-emerald-700" />
+                  <span>Free cancellation up to 24 hours prior.</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Check size={14} className="text-emerald-700" />
+                  <span>Private studio room with hypoallergenic lashes.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+        )}
+      </section>
+    </div>
   );
 }

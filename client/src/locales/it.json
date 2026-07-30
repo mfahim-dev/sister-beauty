@@ -4,35 +4,36 @@
     "services": "Servizi",
     "booking": "Prenotazione",
     "about": "Chi siamo",
-    "contact": "Contatti"
+    "contact": "Contatti",
+    "bookNow": "Prenota"
   },
-"home": {
+  "home": {
     "title": "Sister Beauty",
-    "subtitle": "Extension, lift e laminazione ciglia in un ambiente rilassante.",
-    "cta": "Prenota un appuntamento",
+    "subtitle": "Lo studio boutique a Roma per extension ciglia, lift e laminazione.",
+    "cta": "Prenota un Appuntamento",
     "featuredTitle": "Servizi in Evidenza",
-    "viewAll": "Vedi tutti i servizi →"
+    "viewAll": "Vedi Tutti i Servizi →"
   },
   "services": {
-    "title": "Servizi",
-    "description": "Scopri i nostri trattamenti per ciglia e sopracciglia, pensati per esaltare la tua bellezza naturale."
+    "title": "Servizi & Trattamenti",
+    "description": "Scopri i nostri trattamenti su misura per ciglia e sopracciglia, pensati per esaltare la tua bellezza naturale."
   },
   "booking": {
-    "title": "Prenotazione",
-    "description": "Scegli un servizio e l'orario più comodo per te.",
+    "title": "Portale di Prenotazione Online",
+    "description": "Scegli il trattamento e la data desiderata per riservare istantaneamente il tuo appuntamento.",
     "serviceLabel": "Servizio",
     "selectService": "Seleziona un servizio",
     "dateLabel": "Data",
     "datePlaceholder": "Seleziona una data",
-    "availableTimes": "Orari disponibili",
+    "availableTimes": "Orari Disponibili",
     "loadingTimes": "Caricamento orari...",
     "noTimes": "Nessun orario disponibile in questa data.",
     "firstNameLabel": "Nome",
     "lastNameLabel": "Cognome",
     "emailLabel": "Email",
-    "phoneLabel": "Telefono",
+    "phoneLabel": "Numero di Telefono",
     "confirmButton": "Conferma Prenotazione",
-    "successMessage": "La tua prenotazione è confermata! Ti aspettiamo.",
+    "successMessage": "La tua prenotazione è confermata! Ti aspettiamo in studio.",
     "genericError": "Qualcosa è andato storto. Riprova.",
     "errorService": "Seleziona un servizio.",
     "errorDate": "Seleziona una data.",
@@ -47,22 +48,23 @@
     "errorPhoneInvalid": "Inserisci un numero di telefono valido."
   },
   "about": {
-    "title": "Chi siamo",
-    "description": "Sister Beauty è gestito da Nayab & Nida, dedicate a una cura delicata e precisa di ciglia e sopracciglia a Roma.",
-    "story1": "Sister Beauty è uno studio per ciglia e sopracciglia con sede a Roma, fondato da Nayab & Nida. Siamo specializzate in extension ciglia e laminazione ciglia/sopracciglia, con tecniche precise e curate in un ambiente calmo e accogliente.",
-    "story2": "Ogni trattamento viene svolto uno a uno, con grande attenzione ai dettagli e al comfort — che sia la tua prima volta con le extension o un appuntamento di mantenimento per la laminazione.",
-    "followIntro": "Seguici su Instagram per i nostri ultimi lavori:"
+    "title": "Chi siamo — Sister Beauty Studio",
+    "subtitle": "Master Studio di Extension & Laminazione a Roma",
+    "description": "Sister Beauty è gestito dalle Master Stylist Nayab & Nida, dedicate a una cura delicata, salute delle ciglia e perfezione estetica su misura.",
+    "story1": "Sister Beauty è nato dalla passione condivisa di Nayab & Nida per l'estetica avanzata di ciglia e sopracciglia. Crediamo che ogni trattamento debba essere leggero, confortevole e personalizzato per valorizzare lo sguardo.",
+    "story2": "Ogni trattamento viene eseguito 1-a-1 con grande attenzione ai dettagli e al massimo comfort — che sia la prima volta con le extension o il ritocco della laminazione.",
+    "quote": "Il nostro obiettivo è farti uscire dallo studio sentendoti rilassata, rigenerata e con uno sguardo straordinario ma del tutto naturale."
   },
- "contact": {
-    "title": "Contatti",
-    "description": "Contattaci per prenotare un appuntamento o per qualsiasi domanda.",
-    "locationTitle": "Posizione",
-    "locationValue": "Roma, Italia",
-    "followTitle": "Seguici",
-    "appointmentsTitle": "Appuntamenti",
-    "appointmentsText": "Usa la pagina Prenotazione per riservare un orario, oppure scrivici un DM su Instagram se hai domande prima di prenotare."
+  "contact": {
+    "title": "Contatta Sister Beauty Studio",
+    "description": "Contattaci per prenotare un appuntamento, richiedere informazioni o trovare la posizione del nostro studio a Roma.",
+    "locationTitle": "Posizione dello Studio",
+    "locationValue": "Via del Corso 123, 00186 Roma RM, Italia",
+    "followTitle": "Canali Social",
+    "appointmentsTitle": "Prenotazioni Online",
+    "appointmentsText": "Usa la nostra pagina di Prenotazione per riservare un orario online 24/7."
   },
   "footer": {
-    "text": "Sister Beauty — Roma"
+    "text": "Sister Beauty Studio — Roma"
   }
 }

@@ -24,7 +24,7 @@ export default function Services() {
           <div key={service._id} style={{ border: '1px solid #ccc', padding: '1rem', borderRadius: '8px', width: '250px' }}>
             <h2>{service.name.en}</h2>
             <p>{service.description.en}</p>
-            <p><strong>${service.price}</strong> — {service.durationMinutes} min</p>
+            <p><strong>€{service.price}</strong> — {service.durationMinutes} min</p>
           </div>
         ))}
       </div>

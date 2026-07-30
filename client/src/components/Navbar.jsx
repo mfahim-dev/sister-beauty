@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { Menu, X } from "lucide-react";
+import { Menu, X, Sparkles } from "lucide-react";
 import { navLinks } from "../config/navLinks";
 import { siteConfig } from "../config/siteConfig";
 import { useAuth } from "../context/AuthContext";
@@ -12,32 +12,43 @@ export default function Navbar() {
   const { t } = useTranslation();
   const { isAuthenticated } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
   const isAdminRoute = location.pathname.startsWith("/admin");
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 20);
+    };
+    window.addEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   const toggleLanguage = () => {
     i18n.changeLanguage(i18n.language === "en" ? "it" : "en");
   };
 
   const linkClass = ({ isActive }) =>
-    `text-sm font-medium transition md:text-base ${
-      isActive ? "text-wine font-semibold" : "text-warmgrey hover:text-ink"
+    `px-3 py-1.5 text-xs font-semibold tracking-wider uppercase transition rounded-full whitespace-nowrap ${
+      isActive
+        ? "bg-wine text-white shadow-2xs font-bold"
+        : "text-warmgrey hover:text-wine hover:bg-rosegold-50/50"
     }`;
 
   const LanguageSwitch = () => (
     <button
       type="button"
       onClick={toggleLanguage}
-      className="relative flex h-8 w-16 items-center rounded-full border border-rosegold-200 bg-white px-1"
+      className="relative flex h-7 w-14 items-center rounded-full border border-rosegold-200 bg-white/90 px-0.5 shadow-2xs transition hover:border-wine shrink-0"
       aria-label="Toggle language"
     >
       <motion.div
         layout
         transition={{ type: "spring", stiffness: 500, damping: 30 }}
-        className="absolute h-6 w-6 rounded-full bg-wine"
-        style={{ left: i18n.language === "en" ? "4px" : "calc(100% - 28px)" }}
+        className="absolute h-5 w-5 rounded-full bg-wine shadow-xs"
+        style={{ left: i18n.language === "en" ? "3px" : "calc(100% - 23px)" }}
       />
-      <span className="relative z-10 flex w-full justify-between px-1 text-[11px] font-semibold">
+      <span className="relative z-10 flex w-full justify-between px-1 text-[10px] font-bold tracking-wide">
         <span
           className={i18n.language === "en" ? "text-white" : "text-warmgrey"}
         >
@@ -53,17 +64,30 @@ export default function Navbar() {
   );
 
   return (
-    <header className="sticky top-0 z-20 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between px-6 py-4 sm:px-8 md:px-10">
+    <header
+      className={`sticky top-0 z-40 transition-all duration-300 ${
+        scrolled
+          ? "bg-white/95 border-b border-rosegold-200/80 shadow-sm backdrop-blur-md py-3"
+          : "bg-white/80 border-b border-rosegold-100/60 backdrop-blur-sm py-4"
+      }`}
+    >
+      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between px-4 sm:px-6 md:px-10">
+        {/* Brand Logo - Clean Single Line */}
         <Link
           to="/"
           onClick={() => setMobileOpen(false)}
-          className="font-display text-xl font-medium tracking-tight text-ink md:text-2xl"
+          className="flex items-center gap-2 group whitespace-nowrap shrink-0"
         >
-          {siteConfig.brandName}
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-rosegold-100 text-wine transition group-hover:scale-105">
+            <Sparkles size={14} />
+          </span>
+          <span className="font-display text-lg font-bold tracking-tight text-ink md:text-xl whitespace-nowrap">
+            Sister Beauty
+          </span>
         </Link>
 
-        <nav className="hidden items-center gap-6 md:flex lg:gap-8 xl:gap-10">
+        {/* Desktop Navigation Links */}
+        <nav className="hidden items-center gap-1.5 md:flex lg:gap-2">
           {navLinks.map((link) => (
             <NavLink key={link.path} to={link.path} className={linkClass}>
               {t(link.labelKey)}
@@ -74,19 +98,25 @@ export default function Navbar() {
               Admin
             </NavLink>
           )}
+
           {!isAdminRoute && <LanguageSwitch />}
         </nav>
 
-        <button
-          type="button"
-          onClick={() => setMobileOpen((v) => !v)}
-          className="text-ink md:hidden"
-          aria-label="Toggle menu"
-        >
-          {mobileOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
+        {/* Mobile Hamburger Toggle */}
+        <div className="flex items-center gap-2 md:hidden">
+          {!isAdminRoute && <LanguageSwitch />}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((v) => !v)}
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-rosegold-200 bg-white text-ink transition hover:border-wine"
+            aria-label="Toggle menu"
+          >
+            {mobileOpen ? <X size={16} /> : <Menu size={16} />}
+          </button>
+        </div>
       </div>
 
+      {/* Mobile Navigation Drawer */}
       <AnimatePresence>
         {mobileOpen && (
           <motion.nav
@@ -94,28 +124,29 @@ export default function Navbar() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
-            className="flex flex-col gap-3 px-6 pb-4 md:hidden"
+            className="border-t border-rosegold-100 bg-white/95 px-6 py-4 backdrop-blur-md md:hidden space-y-2"
           >
-            {navLinks.map((link) => (
-              <NavLink
-                key={link.path}
-                to={link.path}
-                onClick={() => setMobileOpen(false)}
-                className={linkClass}
-              >
-                {t(link.labelKey)}
-              </NavLink>
-            ))}
-            {isAuthenticated && (
-              <NavLink
-                to="/admin/dashboard"
-                onClick={() => setMobileOpen(false)}
-                className={linkClass}
-              >
-                Admin
-              </NavLink>
-            )}
-            {!isAdminRoute && <LanguageSwitch />}
+            <div className="flex flex-col gap-1">
+              {navLinks.map((link) => (
+                <NavLink
+                  key={link.path}
+                  to={link.path}
+                  onClick={() => setMobileOpen(false)}
+                  className={linkClass}
+                >
+                  {t(link.labelKey)}
+                </NavLink>
+              ))}
+              {isAuthenticated && (
+                <NavLink
+                  to="/admin/dashboard"
+                  onClick={() => setMobileOpen(false)}
+                  className={linkClass}
+                >
+                  Admin
+                </NavLink>
+              )}
+            </div>
           </motion.nav>
         )}
       </AnimatePresence>

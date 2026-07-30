@@ -5,7 +5,14 @@ import "react-datepicker/dist/react-datepicker.css";
 import {
   Area,
   AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,20 +21,34 @@ import {
 import {
   AlertCircle,
   BarChart3,
+  Bell,
   CalendarDays,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Eye,
+  EyeOff,
+  FileText,
+  Globe,
+  KeyRound,
   LayoutDashboard,
+  Lock,
+  LogOut,
   Menu,
   Pencil,
+  Settings,
+  Shield,
+  ShieldCheck,
   Sparkles,
+  Store,
   Trash2,
+  UserCheck,
   X,
 } from "lucide-react";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
+import ReceiptModal from "../components/ReceiptModal";
 
 const inputClass =
   "w-full max-w-full min-w-0 rounded-xl border border-rosegold-200 bg-white/80 px-4 py-3 text-ink transition focus:border-wine focus:outline-none focus:ring-2 focus:ring-wine/20 min-h-[48px] box-border appearance-none";
@@ -35,19 +56,72 @@ const inputClass =
 const labelClass =
   "block text-xs font-semibold uppercase tracking-wider text-warmgrey mb-2";
 
+const PasswordRequirements = ({ password }) => {
+  const reqs = [
+    { label: "At least 8 characters", valid: password.length >= 8 },
+    { label: "1 uppercase letter (A-Z)", valid: /[A-Z]/.test(password) },
+    { label: "1 lowercase letter (a-z)", valid: /[a-z]/.test(password) },
+    { label: "1 number (0-9)", valid: /[0-9]/.test(password) },
+    {
+      label: "1 special character (!@#$%^&* etc.)",
+      valid: /[!@#$%^&*(),.?":{}|<>]/.test(password),
+    },
+  ];
+
+  return (
+    <div className="mt-3 space-y-1.5 rounded-xl border border-rosegold-100 bg-rosegold-50/50 p-3.5 text-xs">
+      <p className="font-semibold text-warmgrey">Password Strength Rules:</p>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {reqs.map((r, i) => (
+          <div
+            key={i}
+            className={`flex items-center gap-1.5 ${r.valid ? "text-emerald-700 font-medium" : "text-warmgrey/70"}`}
+          >
+            <span
+              className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] ${r.valid ? "bg-emerald-100 text-emerald-700 font-bold" : "bg-rosegold-100 text-warmgrey"}`}
+            >
+              {r.valid ? "✓" : "•"}
+            </span>
+            <span>{r.label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 export default function AdminDashboard() {
-  const { logout } = useAuth();
+  const { user, isSuperAdmin, logout } = useAuth();
   const [bookings, setBookings] = useState([]);
   const [services, setServices] = useState([]);
   const [slots, setSlots] = useState([]);
   const [analyticsData, setAnalyticsData] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("overview");
+  const [settingsTab, setSettingsTab] = useState("security");
   const [expandedBookingId, setExpandedBookingId] = useState(null);
+
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [showCurrentPass, setShowCurrentPass] = useState(false);
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [showConfirmPass, setShowConfirmPass] = useState(false);
+  const [passwordStatus, setPasswordStatus] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+
+  const [newAdmin, setNewAdmin] = useState({ username: "", password: "" });
+  const [showAdminPass, setShowAdminPass] = useState(false);
+  const [adminList, setAdminList] = useState([]);
+  const [adminStatus, setAdminStatus] = useState("");
+  const [adminError, setAdminError] = useState("");
 
   const [slotDate, setSlotDate] = useState(null);
   const [newSlot, setNewSlot] = useState({ startTime: "", endTime: "" });
   const [slotStatus, setSlotStatus] = useState("");
+  const [viewReceiptBooking, setViewReceiptBooking] = useState(null);
 
   const [newService, setNewService] = useState({
     nameEn: "",
@@ -107,12 +181,72 @@ export default function AdminDashboard() {
       .catch(() => setAnalyticsData(null));
   };
 
+  const loadAdmins = () => {
+    if (isSuperAdmin) {
+      api
+        .get("/admin/list")
+        .then((res) => setAdminList(res.data))
+        .catch(() => setAdminList([]));
+    }
+  };
+
   useEffect(() => {
     loadBookings();
     loadServices();
     loadSlots();
     loadAnalytics();
-  }, []);
+    if (isSuperAdmin) {
+      loadAdmins();
+    }
+  }, [isSuperAdmin]);
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    setPasswordStatus("");
+    setPasswordError("");
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setPasswordError("New passwords do not match.");
+      return;
+    }
+    try {
+      await api.put("/admin/change-password", {
+        currentPassword: passwordForm.currentPassword,
+        newPassword: passwordForm.newPassword,
+      });
+      setPasswordStatus("Password changed successfully.");
+      setPasswordForm({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+    } catch (err) {
+      setPasswordError(
+        err.response?.data?.message || "Failed to change password."
+      );
+    }
+  };
+
+  const handleCreateAdmin = async (e) => {
+    e.preventDefault();
+    setAdminStatus("");
+    setAdminError("");
+    try {
+      const res = await api.post("/admin/register", newAdmin);
+      setAdminStatus(res.data.message || "New admin created successfully.");
+      setNewAdmin({ username: "", password: "" });
+      loadAdmins();
+    } catch (err) {
+      setAdminError(err.response?.data?.message || "Failed to create admin.");
+    }
+  };
+
+  const formatLocalDate = (d) => {
+    if (!d) return "";
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  };
 
   const handleAddSlot = async (e) => {
     e.preventDefault();
@@ -124,9 +258,9 @@ export default function AdminDashboard() {
     try {
       await api.post("/slots", {
         ...newSlot,
-        date: slotDate.toISOString().split("T")[0],
+        date: formatLocalDate(slotDate),
       });
-      setSlotStatus("Slot added.");
+      setSlotStatus("Slot added successfully.");
       setSlotDate(null);
       setNewSlot({ startTime: "", endTime: "" });
       loadSlots();
@@ -246,7 +380,7 @@ export default function AdminDashboard() {
       await api.put(`/slots/${editingSlotId}`, {
         ...editingSlot,
         date: editingSlotDate
-          ? editingSlotDate.toISOString().split("T")[0]
+          ? formatLocalDate(editingSlotDate)
           : editingSlot.date,
       });
       setEditingSlotId(null);
@@ -332,7 +466,7 @@ export default function AdminDashboard() {
   const primaryStats = [
     { label: "Bookings", value: bookings.length, icon: ClipboardList },
     { label: "Services", value: services.length, icon: Sparkles },
-    { label: "Open Slots", value: slots.length, icon: CalendarDays },
+    { label: "Open Slots", value: slots.filter((s) => !s.isBooked).length, icon: CalendarDays },
   ];
 
   const pendingBookings = bookings.filter(
@@ -345,8 +479,54 @@ export default function AdminDashboard() {
     month: item._id,
     bookings: item.count,
   }));
-  const topServices = (analyticsData?.byService || []).slice(0, 4);
+  const peakMonth = monthlyTrend.reduce(
+    (best, m) => (m.bookings > (best?.bookings ?? 0) ? m : best),
+    null,
+  );
+  const topServices = (analyticsData?.byService || []).slice(0, 5);
   const maxServiceCount = Math.max(...topServices.map((item) => item.count), 1);
+
+  // Booking status donut data (derived client-side)
+  const STATUS_COLOURS = {
+    confirmed: "#8a3b4f",
+    completed: "#059669",
+    "no-show": "#d97706",
+    cancelled: "#9e8b83",
+    pending: "#d7b79f",
+  };
+  const statusCounts = bookings.reduce((acc, b) => {
+    acc[b.status] = (acc[b.status] || 0) + 1;
+    return acc;
+  }, {});
+  const statusDonut = Object.entries(statusCounts)
+    .filter(([, v]) => v > 0)
+    .map(([name, value]) => ({ name, value }));
+
+  // Busiest day-of-week (derived from slot.date)
+  const DOW_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const dowCounts = Array(7).fill(0);
+  bookings.forEach((b) => {
+    if (b.slot?.date) {
+      const d = new Date(b.slot.date);
+      dowCounts[d.getDay()] += 1;
+    }
+  });
+  const busiestDays = DOW_LABELS.map((label, i) => ({
+    day: label,
+    bookings: dowCounts[i],
+  }));
+
+  // KPI cards
+  const completedCount = bookings.filter((b) => b.status === "completed").length;
+  const completionRate =
+    bookings.length > 0
+      ? Math.round((completedCount / bookings.length) * 100)
+      : 0;
+  const activeCount = bookings.filter((b) =>
+    ["pending", "confirmed"].includes(b.status),
+  ).length;
+  const topServiceName =
+    topServices.length > 0 ? topServices[0].name : "—";
 
   const getBookingLabel = (status) => {
     if (status === "no-show") return "Missed";
@@ -370,6 +550,10 @@ export default function AdminDashboard() {
     { id: "slots", label: "Slots", icon: CalendarDays },
     { id: "bookings", label: "Bookings", icon: ClipboardList },
     { id: "analytics", label: "Analytics", icon: BarChart3 },
+    ...(isSuperAdmin
+      ? [{ id: "admins", label: "Manage Admins", icon: ShieldCheck }]
+      : []),
+    { id: "settings", label: "Settings", icon: Settings },
   ];
 
   const renderSection = () => {
@@ -382,8 +566,9 @@ export default function AdminDashboard() {
             transition={{ duration: 0.4 }}
             className="space-y-6"
           >
-            <div className="rounded-2xl border border-rosegold-200 bg-white/70 p-7 shadow-sm backdrop-blur">
-              <h2 className="font-display text-xl text-ink">Add New Service</h2>
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
+              <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Studio Catalog</p>
+              <h2 className="mt-1 font-display text-xl text-ink">Add New Service</h2>
               <form
                 onSubmit={handleAddService}
                 className="mt-5 grid gap-5 sm:grid-cols-2"
@@ -457,7 +642,7 @@ export default function AdminDashboard() {
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Price ($)</label>
+                  <label className={labelClass}>Price (€)</label>
                   <input
                     type="number"
                     min="0"
@@ -501,12 +686,15 @@ export default function AdminDashboard() {
               )}
             </div>
 
-            <div className="rounded-2xl border border-rosegold-200 bg-white/70 p-7 shadow-sm backdrop-blur">
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-xl text-ink">
-                  Manage Services
-                </h2>
-                <span className="text-sm text-warmgrey">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Studio Catalog</p>
+                  <h2 className="mt-1 font-display text-xl text-ink">
+                    Manage Services
+                  </h2>
+                </div>
+                <span className="rounded-full bg-wine/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-wine">
                   {services.length} active
                 </span>
               </div>
@@ -546,7 +734,7 @@ export default function AdminDashboard() {
                           {service.name?.en}
                         </p>
                         <p className="text-sm text-warmgrey">
-                          ${service.price} • {service.durationMinutes} min
+                          €{service.price} • {service.durationMinutes} min
                         </p>
                       </div>
                       <div className="flex gap-2">
@@ -636,7 +824,7 @@ export default function AdminDashboard() {
                           />
                         </div>
                         <div>
-                          <label className={labelClass}>Price</label>
+                          <label className={labelClass}>Price (€)</label>
                           <input
                             type="number"
                             min="0"
@@ -698,8 +886,9 @@ export default function AdminDashboard() {
             transition={{ duration: 0.4 }}
             className="space-y-6"
           >
-            <div className="rounded-2xl border border-rosegold-200 bg-white/70 p-7 shadow-sm backdrop-blur">
-              <h2 className="font-display text-xl text-ink">
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
+              <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Availability</p>
+              <h2 className="mt-1 font-display text-xl text-ink">
                 Add Available Slot
               </h2>
               <form
@@ -757,11 +946,14 @@ export default function AdminDashboard() {
               )}
             </div>
 
-            <div className="rounded-2xl border border-rosegold-200 bg-white/70 p-7 shadow-sm backdrop-blur">
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-xl text-ink">Manage Slots</h2>
-                <span className="text-sm text-warmgrey">
-                  {slots.length} available
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Availability</p>
+                  <h2 className="mt-1 font-display text-xl text-ink">Manage Slots</h2>
+                </div>
+                <span className="rounded-full bg-wine/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-wine">
+                  {slots.length} total
                 </span>
               </div>
               {confirmSlotAction && (
@@ -897,11 +1089,14 @@ export default function AdminDashboard() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="rounded-2xl border border-rosegold-200 bg-white/70 p-7 shadow-sm backdrop-blur"
+            className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur"
           >
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl text-ink">Bookings</h2>
-              <span className="text-sm text-warmgrey">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Appointment Management</p>
+                <h2 className="mt-1 font-display text-xl text-ink">Bookings</h2>
+              </div>
+              <span className="rounded-full bg-wine/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-wine">
                 {bookings.length} total
               </span>
             </div>
@@ -959,18 +1154,18 @@ export default function AdminDashboard() {
 
                         {isExpanded && (
                           <div className="mt-4 space-y-3 rounded-2xl border border-rosegold-200 bg-rosegold-50/80 p-4">
-                            <div className="grid gap-2 text-sm text-warmgrey sm:grid-cols-2">
-                              <div>
-                                <p className="font-medium text-ink">Contact</p>
-                                <p>{booking.customerEmail}</p>
-                                <p>{booking.customerPhone}</p>
+                            <div className="flex flex-col sm:flex-row gap-6 text-sm text-warmgrey">
+                              <div className="flex-1 min-w-0 space-y-1">
+                                <p className="font-semibold text-ink uppercase tracking-wider text-[11px]">Contact Details</p>
+                                <p className="break-all text-xs text-warmgrey">{booking.customerEmail}</p>
+                                <p className="text-xs text-warmgrey font-medium">{booking.customerPhone}</p>
                               </div>
-                              <div>
-                                <p className="font-medium text-ink">
-                                  Appointment
+                              <div className="flex-1 min-w-0 space-y-1">
+                                <p className="font-semibold text-ink uppercase tracking-wider text-[11px]">
+                                  Appointment Details
                                 </p>
-                                <p>{booking.service?.name?.en}</p>
-                                <p>
+                                <p className="text-xs text-warmgrey font-medium">{booking.service?.name?.en || booking.service?.name?.it || "Beauty Treatment"}</p>
+                                <p className="text-xs text-warmgrey">
                                   {booking.slot?.date?.split("T")[0]} at{" "}
                                   {booking.slot?.startTime}
                                 </p>
@@ -978,15 +1173,33 @@ export default function AdminDashboard() {
                             </div>
                             <div className="flex flex-wrap gap-2">
                               <button
+                                onClick={() => setViewReceiptBooking(booking)}
+                                className="rounded-full border border-rosegold-200 bg-white px-3 py-1.5 text-sm font-medium text-ink transition hover:border-wine hover:text-wine flex items-center gap-1.5 shadow-xs"
+                              >
+                                <FileText size={14} /> View Receipt
+                              </button>
+                              {booking.customerPhone && (
+                                <a
+                                  href={`https://wa.me/${booking.customerPhone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
+                                    `Hi ${booking.customerName}, this is a friendly reminder for your ${booking.service?.name?.en || 'beauty'} appointment at Sister Beauty on ${booking.slot?.date?.split("T")[0]} at ${booking.slot?.startTime}.`
+                                  )}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="rounded-full bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-700 shadow-xs"
+                                >
+                                  WhatsApp Reminder
+                                </a>
+                              )}
+                              <button
                                 onClick={() =>
                                   handleUpdateBookingStatus(
                                     booking._id,
                                     "completed",
                                   )
                                 }
-                                className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm text-emerald-700"
+                                className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm text-emerald-700 transition hover:bg-emerald-100"
                               >
-                                <span className="flex items-center gap-2">
+                                <span className="flex items-center gap-1.5">
                                   <CheckCircle2 size={14} /> Mark completed
                                 </span>
                               </button>
@@ -997,11 +1210,23 @@ export default function AdminDashboard() {
                                     "no-show",
                                   )
                                 }
-                                className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm text-amber-700"
+                                className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm text-amber-700 transition hover:bg-amber-100"
                               >
-                                <span className="flex items-center gap-2">
+                                <span className="flex items-center gap-1.5">
                                   <AlertCircle size={14} /> Mark as missed
-                                  appointment
+                                </span>
+                              </button>
+                              <button
+                                onClick={() =>
+                                  handleUpdateBookingStatus(
+                                    booking._id,
+                                    "cancelled",
+                                  )
+                                }
+                                className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-sm text-rose-700 transition hover:bg-rose-100"
+                              >
+                                <span className="flex items-center gap-1.5">
+                                  <Trash2 size={14} /> Cancel Booking
                                 </span>
                               </button>
                             </div>
@@ -1100,135 +1325,605 @@ export default function AdminDashboard() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="rounded-2xl border border-rosegold-200 bg-white/70 p-7 shadow-sm backdrop-blur"
+            className="space-y-5"
           >
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            {/* Header */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rosegold-200 bg-white/80 px-7 py-5 shadow-sm backdrop-blur">
               <div>
-                <p className="text-xs uppercase tracking-[0.3em] text-warmgrey">
+                <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">
                   Performance overview
                 </p>
-                <h2 className="font-display text-xl text-ink">Analytics</h2>
+                <h2 className="mt-1 font-display text-xl text-ink">Analytics</h2>
               </div>
-              <div className="rounded-full bg-wine/10 px-3 py-1.5 text-sm font-medium text-wine">
-                {analyticsData?.totalBookings ?? bookings.length} bookings total
+              <span className="rounded-full bg-wine/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-wine">
+                {analyticsData?.totalBookings ?? bookings.length} total bookings
+              </span>
+            </div>
+
+            {/* KPI Cards */}
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                {
+                  label: "Total Bookings",
+                  value: bookings.length,
+                  icon: ClipboardList,
+                  accent: "#8a3b4f",
+                  bg: "from-wine/5 to-rosegold-50",
+                },
+                {
+                  label: "Completion Rate",
+                  value: `${completionRate}%`,
+                  icon: CheckCircle2,
+                  accent: "#059669",
+                  bg: "from-emerald-50 to-white",
+                },
+                {
+                  label: "Active Bookings",
+                  value: activeCount,
+                  icon: CalendarDays,
+                  accent: "#d97706",
+                  bg: "from-amber-50 to-white",
+                },
+                {
+                  label: "Top Service",
+                  value: topServiceName,
+                  icon: Sparkles,
+                  accent: "#8a3b4f",
+                  bg: "from-rosegold-50 to-white",
+                  small: true,
+                },
+              ].map(({ label, value, icon: Icon, accent, bg, small }) => (
+                <div
+                  key={label}
+                  className={`rounded-2xl border border-rosegold-200 bg-gradient-to-br ${bg} p-5 shadow-sm`}
+                >
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">{label}</p>
+                    <span
+                      className="flex h-8 w-8 items-center justify-center rounded-xl"
+                      style={{ background: `${accent}18` }}
+                    >
+                      <Icon size={15} style={{ color: accent }} />
+                    </span>
+                  </div>
+                  <p
+                    className={`mt-3 font-display font-semibold text-ink ${small ? "truncate text-base" : "text-3xl"}`}
+                    title={String(value)}
+                  >
+                    {value}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* Row 2: Monthly Trend + Status Donut */}
+            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-[1.5fr_1fr]">
+              {/* Monthly Trend AreaChart */}
+              <div className="rounded-2xl border border-rosegold-200 bg-gradient-to-br from-white via-rosegold-50/40 to-white p-5 shadow-sm">
+                <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Monthly Trend</p>
+                <p className="mt-0.5 text-sm font-display text-ink">Booking momentum at a glance</p>
+                <div className="mt-4 h-60">
+                  {monthlyTrend.length === 0 ? (
+                    <div className="flex h-full items-center justify-center text-sm text-warmgrey">No data yet</div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={monthlyTrend} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+                        <defs>
+                          <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#8a3b4f" stopOpacity={0.32} />
+                            <stop offset="100%" stopColor="#8a3b4f" stopOpacity={0.03} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid stroke="#f0e4da" strokeDasharray="3 3" vertical={false} />
+                        <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: "#9e8b83", fontSize: 11 }} />
+                        <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: "#9e8b83", fontSize: 11 }} />
+                        <Tooltip
+                          cursor={{ stroke: "#d7b79f", strokeWidth: 1.5, strokeDasharray: "4 4" }}
+                          contentStyle={{ borderRadius: 12, border: "1px solid #efe2d5", boxShadow: "0 8px 24px rgba(81,49,37,0.1)", fontSize: 13 }}
+                          formatter={(v) => [`${v} bookings`, "Count"]}
+                        />
+                        {peakMonth && (
+                          <ReferenceLine
+                            x={peakMonth.month}
+                            stroke="#8a3b4f"
+                            strokeDasharray="4 4"
+                            strokeOpacity={0.45}
+                            label={{ value: "Peak", position: "top", fill: "#8a3b4f", fontSize: 10 }}
+                          />
+                        )}
+                        <Area
+                          type="monotone"
+                          dataKey="bookings"
+                          stroke="#8a3b4f"
+                          strokeWidth={2.5}
+                          fill="url(#trendGrad)"
+                          dot={{ r: 4, fill: "#8a3b4f", strokeWidth: 0 }}
+                          activeDot={{ r: 6, fill: "#8a3b4f", stroke: "#fff", strokeWidth: 2 }}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              </div>
+
+              {/* Booking Status Donut */}
+              <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-5 shadow-sm">
+                <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Status Breakdown</p>
+                <p className="mt-0.5 text-sm font-display text-ink">Distribution by booking status</p>
+                <div className="mt-4 h-60 relative">
+                  {statusDonut.length === 0 ? (
+                    <div className="flex h-full items-center justify-center text-sm text-warmgrey">No bookings yet</div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <PieChart>
+                        <Pie
+                          data={statusDonut}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={58}
+                          outerRadius={88}
+                          paddingAngle={3}
+                          dataKey="value"
+                          animationBegin={0}
+                          animationDuration={700}
+                        >
+                          {statusDonut.map((entry) => (
+                            <Cell
+                              key={entry.name}
+                              fill={STATUS_COLOURS[entry.name] || "#d7b79f"}
+                              stroke="none"
+                            />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                          contentStyle={{ borderRadius: 10, border: "1px solid #efe2d5", fontSize: 13, boxShadow: "0 8px 24px rgba(81,49,37,0.1)" }}
+                          formatter={(v, name) => [v, name.charAt(0).toUpperCase() + name.slice(1)]}
+                        />
+                        <Legend
+                          iconType="circle"
+                          iconSize={8}
+                          formatter={(value) => <span style={{ fontSize: 12, color: "#7a6055" }}>{value.charAt(0).toUpperCase() + value.slice(1)}</span>}
+                        />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  )}
+                  {statusDonut.length > 0 && (
+                    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center" style={{ bottom: 32 }}>
+                      <span className="font-display text-2xl font-bold text-ink">{bookings.length}</span>
+                      <span className="text-xs text-warmgrey">total</span>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
-            <div className="mt-6 grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
-              <div className="rounded-2xl border border-rosegold-200 bg-gradient-to-br from-white via-rosegold-50 to-white p-4 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-semibold text-ink">
-                      Booking trend
-                    </p>
-                    <p className="text-sm text-warmgrey">
-                      Monthly momentum at a glance
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-4 h-64">
+            {/* Row 3: Busiest Days + Top Services */}
+            <div className="grid gap-5 md:grid-cols-2">
+              {/* Busiest Days Bar Chart */}
+              <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-5 shadow-sm">
+                <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Busiest Days</p>
+                <p className="mt-0.5 text-sm font-display text-ink">Bookings per day of week</p>
+                <div className="mt-4 h-52">
                   <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart
-                      data={monthlyTrend}
-                      margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
-                    >
+                    <BarChart data={busiestDays} margin={{ top: 4, right: 4, left: -24, bottom: 0 }} barSize={26}>
                       <defs>
-                        <linearGradient
-                          id="analyticsGradient"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
-                          <stop
-                            offset="0%"
-                            stopColor="#8a3b4f"
-                            stopOpacity={0.28}
-                          />
-                          <stop
-                            offset="100%"
-                            stopColor="#8a3b4f"
-                            stopOpacity={0.04}
-                          />
+                        <linearGradient id="dowGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#8a3b4f" stopOpacity={0.85} />
+                          <stop offset="100%" stopColor="#d7b79f" stopOpacity={0.55} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid
-                        stroke="#efe2d5"
-                        strokeDasharray="3 3"
-                        vertical={false}
-                      />
-                      <XAxis
-                        dataKey="month"
-                        tickLine={false}
-                        axisLine={false}
-                        tick={{ fill: "#8b6f61", fontSize: 12 }}
-                      />
-                      <YAxis
-                        allowDecimals={false}
-                        tickLine={false}
-                        axisLine={false}
-                        tick={{ fill: "#8b6f61", fontSize: 12 }}
-                      />
+                      <CartesianGrid stroke="#f0e4da" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="day" tickLine={false} axisLine={false} tick={{ fill: "#9e8b83", fontSize: 12 }} />
+                      <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: "#9e8b83", fontSize: 11 }} />
                       <Tooltip
-                        cursor={{ stroke: "#d7b79f", strokeDasharray: "4 4" }}
-                        contentStyle={{
-                          borderRadius: 12,
-                          borderColor: "#efe2d5",
-                          boxShadow: "0 10px 30px rgba(81,49,37,0.08)",
-                        }}
+                        cursor={{ fill: "#f5ede7" }}
+                        contentStyle={{ borderRadius: 10, border: "1px solid #efe2d5", fontSize: 13, boxShadow: "0 8px 24px rgba(81,49,37,0.1)" }}
+                        formatter={(v) => [v, "Bookings"]}
                       />
-                      <Area
-                        type="monotone"
-                        dataKey="bookings"
-                        stroke="#8a3b4f"
-                        strokeWidth={2.8}
-                        fill="url(#analyticsGradient)"
-                      />
-                    </AreaChart>
+                      <Bar dataKey="bookings" fill="url(#dowGrad)" radius={[6, 6, 0, 0]} animationDuration={700} />
+                    </BarChart>
                   </ResponsiveContainer>
                 </div>
               </div>
 
-              <div className="space-y-4">
-                <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-4 shadow-sm">
-                  <p className="text-sm font-semibold text-ink">Top services</p>
-                  <p className="mt-1 text-sm text-warmgrey">
-                    Best-performing offerings
+              {/* Top Services Horizontal Bar */}
+              <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-5 shadow-sm">
+                <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Top Services</p>
+                <p className="mt-0.5 text-sm font-display text-ink">Best-performing offerings</p>
+                <div className="mt-4 h-52">
+                  {topServices.length === 0 ? (
+                    <div className="flex h-full items-center justify-center text-sm text-warmgrey">No service data yet</div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        layout="vertical"
+                        data={topServices}
+                        margin={{ top: 0, right: 24, left: 0, bottom: 0 }}
+                        barSize={14}
+                      >
+                        <defs>
+                          <linearGradient id="svcGrad" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stopColor="#8a3b4f" />
+                            <stop offset="100%" stopColor="#d7a86e" />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid stroke="#f0e4da" strokeDasharray="3 3" horizontal={false} />
+                        <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} tick={{ fill: "#9e8b83", fontSize: 11 }} />
+                        <YAxis
+                          type="category"
+                          dataKey="name"
+                          tickLine={false}
+                          axisLine={false}
+                          tick={{ fill: "#5c3d35", fontSize: 11 }}
+                          width={90}
+                        />
+                        <Tooltip
+                          cursor={{ fill: "#f5ede7" }}
+                          contentStyle={{ borderRadius: 10, border: "1px solid #efe2d5", fontSize: 13, boxShadow: "0 8px 24px rgba(81,49,37,0.1)" }}
+                          formatter={(v) => [v, "Bookings"]}
+                        />
+                        <Bar dataKey="count" fill="url(#svcGrad)" radius={[0, 6, 6, 0]} animationDuration={700} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        );
+      case "settings":
+        return (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+            className="space-y-6"
+          >
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
+              <div className="flex items-center gap-3 border-b border-rosegold-100 pb-5">
+                <div className="rounded-full bg-wine/10 p-2.5 text-wine">
+                  <Settings size={22} />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Configuration</p>
+                  <h2 className="mt-1 font-display text-xl text-ink">Studio Settings</h2>
+                  <p className="text-xs text-warmgrey mt-0.5">
+                    Configure security, studio profile, and system preferences
                   </p>
-                  <div className="mt-4 space-y-3">
-                    {topServices.length === 0 && (
-                      <p className="text-sm text-warmgrey">
-                        No service data yet.
-                      </p>
-                    )}
-                    {topServices.map((service) => (
-                      <div key={service.name}>
-                        <div className="flex items-center justify-between text-sm text-ink">
-                          <span>{service.name}</span>
-                          <span className="font-medium text-wine">
-                            {service.count}
-                          </span>
-                        </div>
-                        <div className="mt-2 h-2 rounded-full bg-rosegold-50">
-                          <div
-                            className="h-2 rounded-full bg-gradient-to-r from-wine to-amber-500"
-                            style={{
-                              width: `${Math.max(18, (service.count / maxServiceCount) * 100)}%`,
-                            }}
+                </div>
+              </div>
+
+              {/* Grouped Settings Sub-Navigation Tabs */}
+              <div className="mt-6 flex flex-wrap gap-2 border-b border-rosegold-100 pb-4">
+                {[
+                  { id: "security", label: "Security & Password", icon: Shield },
+                  { id: "studio", label: "Studio Info", icon: Store },
+                  { id: "preferences", label: "Preferences", icon: Globe },
+                ].map((tab) => {
+                  const Icon = tab.icon;
+                  const isActive = settingsTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setSettingsTab(tab.id)}
+                      className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition ${
+                        isActive
+                          ? "bg-wine text-white shadow-sm"
+                          : "bg-white/80 text-warmgrey hover:bg-rosegold-50 hover:text-ink border border-rosegold-100"
+                      }`}
+                    >
+                      <Icon size={16} />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Group 1: Security & Password */}
+              {settingsTab === "security" && (
+                <div className="mt-6 space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rosegold-100 bg-rosegold-50/50 p-4">
+                    <div className="flex items-center gap-3">
+                      <div className="rounded-full bg-white p-2 text-wine shadow-xs">
+                        <UserCheck size={18} />
+                      </div>
+                      <div>
+                        <p className="text-xs text-warmgrey">Active Session User</p>
+                        <p className="font-medium text-ink flex items-center gap-2">
+                          {user?.username || "Admin"}
+                          {isSuperAdmin && (
+                            <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                              Root Super Admin
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-rosegold-100 bg-white/90 p-6 shadow-xs">
+                    <div className="flex items-center gap-2 border-b border-rosegold-100 pb-3 mb-5">
+                      <KeyRound size={18} className="text-wine" />
+                      <h3 className="font-display text-lg text-ink">
+                        Change Password
+                      </h3>
+                    </div>
+
+                    <form onSubmit={handleChangePassword} className="max-w-lg space-y-4">
+                      <div>
+                        <label className={labelClass}>Current Password</label>
+                        <div className="relative flex items-center">
+                          <input
+                            type={showCurrentPass ? "text" : "password"}
+                            value={passwordForm.currentPassword}
+                            onChange={(e) =>
+                              setPasswordForm({
+                                ...passwordForm,
+                                currentPassword: e.target.value,
+                              })
+                            }
+                            className={inputClass + " pr-11"}
+                            placeholder="Enter current password"
+                            required
                           />
+                          <button
+                            type="button"
+                            onClick={() => setShowCurrentPass(!showCurrentPass)}
+                            className="absolute right-3.5 text-warmgrey/70 hover:text-wine"
+                          >
+                            {showCurrentPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
                         </div>
                       </div>
-                    ))}
+
+                      <div>
+                        <label className={labelClass}>New Password</label>
+                        <div className="relative flex items-center">
+                          <input
+                            type={showNewPass ? "text" : "password"}
+                            value={passwordForm.newPassword}
+                            onChange={(e) =>
+                              setPasswordForm({
+                                ...passwordForm,
+                                newPassword: e.target.value,
+                              })
+                            }
+                            className={inputClass + " pr-11"}
+                            placeholder="Enter strong new password"
+                            required
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowNewPass(!showNewPass)}
+                            className="absolute right-3.5 text-warmgrey/70 hover:text-wine"
+                          >
+                            {showNewPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
+                        </div>
+                        <PasswordRequirements password={passwordForm.newPassword} />
+                      </div>
+
+                      <div>
+                        <label className={labelClass}>Confirm New Password</label>
+                        <div className="relative flex items-center">
+                          <input
+                            type={showConfirmPass ? "text" : "password"}
+                            value={passwordForm.confirmPassword}
+                            onChange={(e) =>
+                              setPasswordForm({
+                                ...passwordForm,
+                                confirmPassword: e.target.value,
+                              })
+                            }
+                            className={inputClass + " pr-11"}
+                            placeholder="Re-enter new password"
+                            required
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowConfirmPass(!showConfirmPass)}
+                            className="absolute right-3.5 text-warmgrey/70 hover:text-wine"
+                          >
+                            {showConfirmPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </button>
+                        </div>
+                      </div>
+
+                      {passwordError && (
+                        <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                          {passwordError}
+                        </div>
+                      )}
+                      {passwordStatus && (
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">
+                          {passwordStatus}
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        className="rounded-full bg-wine px-6 py-3 text-sm font-medium text-white transition hover:bg-ink shadow-sm"
+                      >
+                        Update Password
+                      </button>
+                    </form>
                   </div>
                 </div>
+              )}
 
-                <div className="rounded-2xl border border-rosegold-200 bg-rosegold-50/70 p-4 shadow-sm">
-                  <p className="text-sm font-semibold text-ink">Studio pulse</p>
-                  <p className="mt-2 text-sm text-warmgrey">
-                    Keep an eye on demand and adjust your availability for the
-                    busiest periods.
-                  </p>
+              {/* Group 2: Studio Profile Info */}
+              {settingsTab === "studio" && (
+                <div className="mt-6 rounded-xl border border-rosegold-100 bg-white/90 p-6 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2 border-b border-rosegold-100 pb-3 mb-2">
+                    <Store size={18} className="text-wine" />
+                    <h3 className="font-display text-lg text-ink">
+                      Studio Profile Details
+                    </h3>
+                  </div>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div>
+                      <label className={labelClass}>Studio Name</label>
+                      <input
+                        type="text"
+                        value="Sister Beauty Studio"
+                        disabled
+                        className={inputClass + " bg-rosegold-50/50 text-warmgrey cursor-not-allowed"}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelClass}>Booking Contact Email</label>
+                      <input
+                        type="text"
+                        value="bookings@sisterbeauty.com"
+                        disabled
+                        className={inputClass + " bg-rosegold-50/50 text-warmgrey cursor-not-allowed"}
+                      />
+                    </div>
+                  </div>
                 </div>
+              )}
+
+              {/* Group 3: System Preferences */}
+              {settingsTab === "preferences" && (
+                <div className="mt-6 rounded-xl border border-rosegold-100 bg-white/90 p-6 shadow-xs space-y-4">
+                  <div className="flex items-center gap-2 border-b border-rosegold-100 pb-3 mb-2">
+                    <Globe size={18} className="text-wine" />
+                    <h3 className="font-display text-lg text-ink">
+                      System Preferences
+                    </h3>
+                  </div>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div>
+                      <label className={labelClass}>Supported Languages</label>
+                      <p className="text-sm font-medium text-ink mt-2">
+                        English (EN) & Italian (IT)
+                      </p>
+                    </div>
+                    <div>
+                      <label className={labelClass}>Studio Currency</label>
+                      <p className="text-sm font-medium text-ink mt-2">
+                        EUR (€)
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        );
+
+      case "admins":
+        return (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+            className="space-y-6"
+          >
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="rounded-full bg-wine/10 p-2.5 text-wine">
+                    <ShieldCheck size={20} />
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Access Control</p>
+                    <h2 className="mt-1 font-display text-xl text-ink">
+                      Root User Admin Management
+                    </h2>
+                    <p className="text-xs text-warmgrey mt-0.5">
+                      Create and manage team admin accounts
+                    </p>
+                  </div>
+                </div>
+                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                  Root Super Admin Access
+                </span>
+              </div>
+
+              <form onSubmit={handleCreateAdmin} className="mt-6 max-w-lg space-y-4">
+                <div>
+                  <label className={labelClass}>New Admin Username</label>
+                  <input
+                    type="text"
+                    value={newAdmin.username}
+                    onChange={(e) =>
+                      setNewAdmin({ ...newAdmin, username: e.target.value })
+                    }
+                    className={inputClass}
+                    placeholder="Enter username"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className={labelClass}>New Admin Password</label>
+                  <div className="relative flex items-center">
+                    <input
+                      type={showAdminPass ? "text" : "password"}
+                      value={newAdmin.password}
+                      onChange={(e) =>
+                        setNewAdmin({ ...newAdmin, password: e.target.value })
+                      }
+                      className={inputClass + " pr-11"}
+                      placeholder="Set strong password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowAdminPass(!showAdminPass)}
+                      className="absolute right-3.5 text-warmgrey/70 hover:text-wine"
+                    >
+                      {showAdminPass ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                  <PasswordRequirements password={newAdmin.password} />
+                </div>
+
+                {adminError && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+                    {adminError}
+                  </div>
+                )}
+                {adminStatus && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">
+                    {adminStatus}
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  className="rounded-full bg-wine px-6 py-3 text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-ink shadow-sm"
+                >
+                  Create Admin Account
+                </button>
+              </form>
+            </div>
+
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
+              <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Access Control</p>
+              <h2 className="mt-1 font-display text-xl text-ink">Active Admin Accounts</h2>
+              <div className="mt-4 space-y-3">
+                {adminList.map((adm) => (
+                  <div
+                    key={adm.username}
+                    className="flex items-center justify-between rounded-xl border border-rosegold-100 bg-white/80 p-4"
+                  >
+                    <div>
+                      <p className="font-medium text-ink flex items-center gap-2">
+                        {adm.username}
+                        {adm.isSuperAdmin && (
+                          <span className="rounded-full bg-wine/10 px-2.5 py-0.5 text-[11px] font-semibold text-wine">
+                            Root Super Admin
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-xs text-warmgrey">
+                        Created {adm.createdAt ? new Date(adm.createdAt).toLocaleDateString() : "Initial Setup"}
+                      </p>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </motion.div>
@@ -1241,16 +1936,15 @@ export default function AdminDashboard() {
             transition={{ duration: 0.4 }}
             className="space-y-6"
           >
-            <div className="rounded-2xl border border-rosegold-200 bg-white/70 p-7 shadow-sm backdrop-blur">
-              <p className="text-xs uppercase tracking-[0.3em] text-warmgrey">
-                Welcome back
-              </p>
-              <h2 className="mt-2 font-display text-2xl text-ink">
-                Your studio control center
-              </h2>
-              <p className="mt-3 max-w-2xl text-sm text-warmgrey">
-                Manage services, add new availability, review appointments, and
-                keep everything aligned with your public website.
+            <div className="rounded-3xl border border-rosegold-200 bg-white/90 p-8 shadow-sm backdrop-blur space-y-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-rosegold-100/70 px-3.5 py-1 text-xs font-bold text-wine uppercase tracking-wider">
+                <Sparkles size={13} /> Studio Management Portal
+              </span>
+              <h1 className="font-display text-3xl font-medium text-ink mt-2">
+                Welcome back, <span className="text-wine font-semibold">{user?.username || "Admin"}</span>
+              </h1>
+              <p className="text-sm text-warmgrey max-w-2xl">
+                Your studio control center. Manage services, slots, bookings, and analytics in one place.
               </p>
             </div>
             <div className="grid gap-4 md:grid-cols-3">
@@ -1259,27 +1953,32 @@ export default function AdminDashboard() {
                 return (
                   <div
                     key={stat.label}
-                    className="rounded-2xl border border-rosegold-200 bg-white/70 p-5 shadow-sm backdrop-blur"
+                    className="rounded-2xl border border-rosegold-200 bg-white/80 p-5 shadow-sm backdrop-blur"
                   >
                     <div className="flex items-center justify-between">
-                      <p className="text-sm text-warmgrey">{stat.label}</p>
-                      <Icon size={16} className="text-wine" />
+                      <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">{stat.label}</p>
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-wine/8">
+                        <Icon size={15} className="text-wine" />
+                      </span>
                     </div>
-                    <p className="mt-3 text-3xl font-semibold text-ink">
+                    <p className="mt-3 font-display text-3xl font-medium text-ink">
                       {stat.value}
                     </p>
                   </div>
                 );
               })}
             </div>
-            <div className="rounded-2xl border border-rosegold-200 bg-white/70 p-7 shadow-sm backdrop-blur">
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-xl text-ink">
-                  Recent Bookings
-                </h2>
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Latest Activity</p>
+                  <h2 className="mt-1 font-display text-xl text-ink">
+                    Recent Bookings
+                  </h2>
+                </div>
                 <button
                   onClick={() => setActiveSection("bookings")}
-                  className="text-sm font-medium text-wine underline underline-offset-4"
+                  className="rounded-full border border-rosegold-200 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-wine transition hover:border-wine hover:bg-wine hover:text-white"
                 >
                   View all
                 </button>
@@ -1288,16 +1987,19 @@ export default function AdminDashboard() {
                 {bookings.slice(0, 3).map((booking) => (
                   <div
                     key={booking._id}
-                    className="rounded-xl border border-rosegold-100 p-4"
+                    className="rounded-xl border border-rosegold-100 bg-rosegold-50/40 p-4"
                   >
-                    <p className="font-medium text-ink">
+                    <p className="text-sm font-medium text-ink">
                       {booking.customerName}
                     </p>
-                    <p className="text-sm text-warmgrey">
-                      {booking.service?.name?.en}
+                    <p className="text-xs text-warmgrey mt-0.5">
+                      {booking.service?.name?.en} · {booking.status}
                     </p>
                   </div>
                 ))}
+                {bookings.length === 0 && (
+                  <p className="text-sm text-warmgrey">No bookings yet.</p>
+                )}
               </div>
             </div>
           </motion.div>
@@ -1306,7 +2008,7 @@ export default function AdminDashboard() {
   };
 
   return (
-    <section className="min-h-screen bg-rosegold-50/60 px-6 py-6 sm:px-8 md:px-10">
+    <section className="min-h-screen bg-rosegold-50/60 px-4 py-4 sm:px-6 md:px-10">
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/20 backdrop-blur-sm md:hidden"
@@ -1365,47 +2067,39 @@ export default function AdminDashboard() {
           <div className="mt-6 border-t border-rosegold-100 pt-4">
             <button
               onClick={logout}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-warmgrey transition hover:bg-rosegold-50 hover:text-wine md:hidden"
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-warmgrey transition hover:bg-rosegold-50 hover:text-wine"
             >
-              Log out
+              <LogOut size={16} />
+              <span>Log out</span>
             </button>
-            <p className="hidden text-xs text-warmgrey md:block">
+            <p className="mt-2 px-3 text-[11px] text-warmgrey/70">
               © Sister Beauty Studio
             </p>
           </div>
         </aside>
 
         <div className="flex-1 w-full min-w-0 max-w-full">
-          <div className="flex items-center justify-between rounded-2xl border border-rosegold-200 bg-white/80 px-5 py-4 shadow-sm backdrop-blur md:px-6">
-            <div className="flex items-center gap-3">
-              <button
-                className="rounded-full border border-rosegold-200 p-2 text-warmgrey md:hidden"
-                onClick={() => setSidebarOpen(true)}
-              >
-                <Menu size={18} />
-              </button>
-              <div>
-                <p className="text-xs uppercase tracking-[0.3em] text-warmgrey">
-                  Studio control
-                </p>
-                <h1 className="font-display text-2xl text-ink">
-                  Admin Dashboard
-                </h1>
-              </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={logout}
-                className="rounded-full border border-rosegold-200 px-4 py-2 text-sm text-warmgrey transition hover:border-wine hover:text-wine"
-              >
-                Log out
-              </button>
-            </div>
+          {/* Mobile Sidebar Toggle Button */}
+          <div className="mb-4 flex items-center justify-between md:hidden">
+            <button
+              className="flex items-center gap-2 rounded-full border border-rosegold-200 bg-white/90 px-4 py-2 text-xs font-semibold text-ink shadow-xs"
+              onClick={() => setSidebarOpen(true)}
+            >
+              <Menu size={16} />
+              <span>Admin Menu</span>
+            </button>
           </div>
 
-          <div className="mt-6">{renderSection()}</div>
+          <div className="mt-4 md:mt-0">{renderSection()}</div>
         </div>
       </div>
+
+      {viewReceiptBooking && (
+        <ReceiptModal
+          booking={viewReceiptBooking}
+          onClose={() => setViewReceiptBooking(null)}
+        />
+      )}
     </section>
   );
 }

@@ -5,10 +5,21 @@ export default function Footer() {
   const { t } = useTranslation();
 
   return (
-    <footer className="bg-ink">
-      <div className="mx-auto flex max-w-6xl flex-col gap-1 px-6 py-5 text-xs text-white/70 sm:flex-row sm:items-center sm:justify-between">
-        <p>{t("footer.text")}</p>
-        <p>{siteConfig.bookingEmail}</p>
+    <footer className="bg-ink border-t border-white/10">
+      <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-6 py-6 text-xs text-white/70 sm:flex-row sm:items-center sm:justify-between sm:px-8 md:px-10">
+        <div>
+          <p className="font-medium text-white text-sm">{siteConfig.brandName}</p>
+          <p className="text-[11px] text-white/50">{siteConfig.address}</p>
+        </div>
+
+        <div className="flex items-center gap-6 text-xs">
+          <a
+            href={`mailto:${siteConfig.email}`}
+            className="hover:text-white transition"
+          >
+            {siteConfig.email}
+          </a>
+        </div>
       </div>
     </footer>
   );

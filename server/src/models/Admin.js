@@ -2,9 +2,31 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 
 const adminSchema = new mongoose.Schema({
-  username: { type: String, required: true, unique: true },
-  password: { type: String, required: true } // stored hashed
+  username: { type: String, required: true, unique: true, trim: true },
+  password: { type: String, required: true }, // stored hashed
+  isSuperAdmin: { type: Boolean, default: false }
 }, { timestamps: true });
+
+// Helper method to validate strong password criteria:
+// Minimum 8 characters, 1 uppercase, 1 lowercase, 1 digit, 1 special character
+adminSchema.statics.validatePasswordStrength = function (password) {
+  if (!password || password.length < 8) {
+    return "Password must be at least 8 characters long.";
+  }
+  if (!/[A-Z]/.test(password)) {
+    return "Password must contain at least one uppercase letter (A-Z).";
+  }
+  if (!/[a-z]/.test(password)) {
+    return "Password must contain at least one lowercase letter (a-z).";
+  }
+  if (!/[0-9]/.test(password)) {
+    return "Password must contain at least one digit (0-9).";
+  }
+  if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
+    return "Password must contain at least one special character (!@#$%^&* etc.).";
+  }
+  return null;
+};
 
 // hash password before saving
 adminSchema.pre('save', async function (next) {
