@@ -36,8 +36,16 @@ export default function Navbar() {
         style={{ left: i18n.language === "en" ? "4px" : "calc(100% - 28px)" }}
       />
       <span className="relative z-10 flex w-full justify-between px-1 text-[11px] font-semibold">
-        <span className={i18n.language === "en" ? "text-white" : "text-warmgrey"}>EN</span>
-        <span className={i18n.language === "it" ? "text-white" : "text-warmgrey"}>IT</span>
+        <span
+          className={i18n.language === "en" ? "text-white" : "text-warmgrey"}
+        >
+          EN
+        </span>
+        <span
+          className={i18n.language === "it" ? "text-white" : "text-warmgrey"}
+        >
+          IT
+        </span>
       </span>
     </button>
   );
@@ -45,7 +53,11 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-20 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
-        <Link to="/" onClick={() => setMobileOpen(false)} className="font-display text-lg text-ink">
+        <Link
+          to="/"
+          onClick={() => setMobileOpen(false)}
+          className="font-display text-lg text-ink"
+        >
           {siteConfig.brandName}
         </Link>
 
@@ -83,12 +95,21 @@ export default function Navbar() {
             className="flex flex-col gap-3 px-6 pb-4 md:hidden"
           >
             {navLinks.map((link) => (
-              <NavLink key={link.path} to={link.path} onClick={() => setMobileOpen(false)} className={linkClass}>
+              <NavLink
+                key={link.path}
+                to={link.path}
+                onClick={() => setMobileOpen(false)}
+                className={linkClass}
+              >
                 {t(link.labelKey)}
               </NavLink>
             ))}
             {isAuthenticated && (
-              <NavLink to="/admin/dashboard" onClick={() => setMobileOpen(false)} className={linkClass}>
+              <NavLink
+                to="/admin/dashboard"
+                onClick={() => setMobileOpen(false)}
+                className={linkClass}
+              >
                 Admin
               </NavLink>
             )}
