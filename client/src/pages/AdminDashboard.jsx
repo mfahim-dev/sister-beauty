@@ -30,7 +30,7 @@ import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 
 const inputClass =
-  "w-full rounded-xl border border-rosegold-200 bg-white/80 px-4 py-3 text-ink transition focus:border-wine focus:outline-none focus:ring-2 focus:ring-wine/20 min-h-[48px] box-border";
+  "w-full max-w-full min-w-0 rounded-xl border border-rosegold-200 bg-white/80 px-4 py-3 text-ink transition focus:border-wine focus:outline-none focus:ring-2 focus:ring-wine/20 min-h-[48px] box-border appearance-none";
 
 const labelClass =
   "block text-xs font-semibold uppercase tracking-wider text-warmgrey mb-2";
@@ -704,9 +704,9 @@ export default function AdminDashboard() {
               </h2>
               <form
                 onSubmit={handleAddSlot}
-                className="mt-5 grid gap-5 sm:grid-cols-3 sm:items-end"
+                className="mt-5 grid gap-5 sm:grid-cols-3 sm:items-end w-full max-w-full min-w-0"
               >
-                <div className="w-full">
+                <div className="w-full min-w-0 max-w-full">
                   <label className={labelClass}>Date</label>
                   <DatePicker
                     selected={slotDate}
@@ -714,10 +714,10 @@ export default function AdminDashboard() {
                     minDate={new Date()}
                     placeholderText="Select a date"
                     className={inputClass}
-                    wrapperClassName="w-full"
+                    wrapperClassName="w-full max-w-full min-w-0"
                   />
                 </div>
-                <div className="w-full">
+                <div className="w-full min-w-0 max-w-full">
                   <label className={labelClass}>Start</label>
                   <input
                     type="time"
@@ -729,7 +729,7 @@ export default function AdminDashboard() {
                     required
                   />
                 </div>
-                <div className="w-full">
+                <div className="w-full min-w-0 max-w-full">
                   <label className={labelClass}>End</label>
                   <input
                     type="time"
@@ -741,7 +741,7 @@ export default function AdminDashboard() {
                     required
                   />
                 </div>
-                <div className="sm:col-span-3">
+                <div className="sm:col-span-3 w-full min-w-0 max-w-full">
                   <motion.button
                     type="submit"
                     whileHover={{ scale: 1.02 }}
@@ -826,19 +826,19 @@ export default function AdminDashboard() {
                     {editingSlotId === slot._id && (
                       <form
                         onSubmit={confirmSlotSave}
-                        className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end"
+                        className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end w-full max-w-full min-w-0"
                       >
-                        <div className="w-full">
+                        <div className="w-full min-w-0 max-w-full">
                           <label className={labelClass}>Date</label>
                           <DatePicker
                             selected={editingSlotDate}
                             onChange={(date) => setEditingSlotDate(date)}
                             minDate={new Date()}
                             className={inputClass}
-                            wrapperClassName="w-full"
+                            wrapperClassName="w-full max-w-full min-w-0"
                           />
                         </div>
-                        <div className="w-full">
+                        <div className="w-full min-w-0 max-w-full">
                           <label className={labelClass}>Start</label>
                           <input
                             type="time"
@@ -853,7 +853,7 @@ export default function AdminDashboard() {
                             required
                           />
                         </div>
-                        <div className="w-full">
+                        <div className="w-full min-w-0 max-w-full">
                           <label className={labelClass}>End</label>
                           <input
                             type="time"
