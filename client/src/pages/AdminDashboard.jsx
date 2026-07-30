@@ -1306,56 +1306,76 @@ export default function AdminDashboard() {
   };
 
   return (
-    <section className="min-h-screen bg-rosegold-50/60 px-4 py-6 sm:px-6 lg:px-8">
+    <section className="min-h-screen bg-rosegold-50/60 px-4 py-6 sm:px-6 lg:px-8 xl:px-10">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-20 bg-black/20 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-30 bg-black/20 backdrop-blur-sm lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 lg:flex-row">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 lg:flex-row lg:items-start">
         <aside
-          className={`fixed inset-y-0 left-0 z-30 w-72 transform border-r border-rosegold-200 bg-white/95 p-6 shadow-xl backdrop-blur transition duration-300 lg:static lg:translate-x-0 ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
+          className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col justify-between border-r border-rosegold-200 bg-white/95 p-6 shadow-xl backdrop-blur transition duration-300 lg:sticky lg:top-6 lg:z-10 lg:h-[calc(100vh-3rem)] lg:w-64 lg:shrink-0 lg:self-start lg:translate-x-0 lg:rounded-2xl lg:border lg:border-rosegold-200 lg:bg-white/80 lg:shadow-sm lg:backdrop-blur ${
+            sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          }`}
         >
-          <div className="flex items-center justify-between lg:justify-start">
-            <div>
-              <p className="text-[10px] uppercase tracking-[0.35em] text-warmgrey">
-                Sister Beauty
-              </p>
-              <h2 className="mt-1 font-display text-xl text-ink">
-                Admin Panel
-              </h2>
+          <div>
+            <div className="flex items-center justify-between lg:justify-start">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.35em] text-warmgrey">
+                  Sister Beauty
+                </p>
+                <h2 className="mt-1 font-display text-xl text-ink">
+                  Admin Panel
+                </h2>
+              </div>
+              <button
+                className="rounded-full p-2 text-warmgrey lg:hidden"
+                onClick={() => setSidebarOpen(false)}
+              >
+                <X size={18} />
+              </button>
             </div>
-            <button
-              className="rounded-full p-2 text-warmgrey lg:hidden"
-              onClick={() => setSidebarOpen(false)}
-            >
-              <X size={18} />
-            </button>
+
+            <div className="mt-8 space-y-2">
+              {sidebarItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setActiveSection(item.id);
+                      setSidebarOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${
+                      isActive
+                        ? "bg-wine text-white shadow-sm"
+                        : "text-warmgrey hover:bg-rosegold-50 hover:text-ink"
+                    }`}
+                  >
+                    <Icon size={16} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="mt-8 space-y-2">
-            {sidebarItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeSection === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setActiveSection(item.id);
-                    setSidebarOpen(false);
-                  }}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${isActive ? "bg-wine text-white" : "text-warmgrey hover:bg-rosegold-50 hover:text-ink"}`}
-                >
-                  <Icon size={16} />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
+          <div className="mt-6 border-t border-rosegold-100 pt-4">
+            <button
+              onClick={logout}
+              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-warmgrey transition hover:bg-rosegold-50 hover:text-wine lg:hidden"
+            >
+              Log out
+            </button>
+            <p className="hidden text-xs text-warmgrey lg:block">
+              © Sister Beauty Studio
+            </p>
           </div>
         </aside>
 
-        <div className="flex-1">
+        <div className="flex-1 w-full min-w-0 max-w-full">
           <div className="flex items-center justify-between rounded-2xl border border-rosegold-200 bg-white/80 px-5 py-4 shadow-sm backdrop-blur lg:px-6">
             <div className="flex items-center gap-3">
               <button
