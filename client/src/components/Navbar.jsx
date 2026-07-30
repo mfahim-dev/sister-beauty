@@ -20,7 +20,9 @@ export default function Navbar() {
   };
 
   const linkClass = ({ isActive }) =>
-    `text-sm transition ${isActive ? "text-wine" : "text-warmgrey hover:text-ink"}`;
+    `text-sm font-medium transition md:text-base ${
+      isActive ? "text-wine font-semibold" : "text-warmgrey hover:text-ink"
+    }`;
 
   const LanguageSwitch = () => (
     <button
@@ -52,16 +54,16 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-20 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3.5">
+      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between px-6 py-4 sm:px-8 md:px-10">
         <Link
           to="/"
           onClick={() => setMobileOpen(false)}
-          className="font-display text-lg text-ink"
+          className="font-display text-xl font-medium tracking-tight text-ink md:text-2xl"
         >
           {siteConfig.brandName}
         </Link>
 
-        <nav className="hidden items-center gap-7 md:flex">
+        <nav className="hidden items-center gap-6 md:flex lg:gap-8 xl:gap-10">
           {navLinks.map((link) => (
             <NavLink key={link.path} to={link.path} className={linkClass}>
               {t(link.labelKey)}

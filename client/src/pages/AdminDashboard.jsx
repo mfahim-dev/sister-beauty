@@ -1306,14 +1306,14 @@ export default function AdminDashboard() {
   };
 
   return (
-    <section className="min-h-screen bg-rosegold-50/60 px-4 py-6 sm:px-6 md:px-8">
+    <section className="min-h-screen bg-rosegold-50/60 px-6 py-6 sm:px-8 md:px-10">
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/20 backdrop-blur-sm md:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
-      <div className="flex w-full flex-col gap-6 md:flex-row md:items-start">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 md:flex-row md:items-start">
         <aside
           className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col justify-between border-r border-rosegold-200 bg-white/95 p-6 shadow-xl backdrop-blur transition duration-300 md:sticky md:top-6 md:z-10 md:h-[calc(100vh-3rem)] md:w-56 lg:w-64 md:shrink-0 md:self-start md:translate-x-0 md:rounded-2xl md:border md:border-rosegold-200 md:bg-white/80 md:shadow-sm md:backdrop-blur ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
