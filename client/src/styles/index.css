@@ -62,9 +62,24 @@ html, body {
 }
 
 .PhoneInput,
-.react-datepicker-wrapper {
+.react-datepicker-wrapper,
+.react-datepicker__input-container {
   width: 100%;
+  display: block;
 }
+
+.react-datepicker__input-container input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+input[type="time"],
+input[type="date"] {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 48px;
+}
+
 
 .react-datepicker {
   font-family: 'Manrope', sans-serif;

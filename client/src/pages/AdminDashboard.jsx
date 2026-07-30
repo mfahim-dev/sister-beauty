@@ -30,7 +30,7 @@ import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 
 const inputClass =
-  "w-full rounded-xl border border-rosegold-200 bg-white/80 px-4 py-3 text-ink transition focus:border-wine focus:outline-none focus:ring-2 focus:ring-wine/20";
+  "w-full rounded-xl border border-rosegold-200 bg-white/80 px-4 py-3 text-ink transition focus:border-wine focus:outline-none focus:ring-2 focus:ring-wine/20 min-h-[48px] box-border";
 
 const labelClass =
   "block text-xs font-semibold uppercase tracking-wider text-warmgrey mb-2";
@@ -706,7 +706,7 @@ export default function AdminDashboard() {
                 onSubmit={handleAddSlot}
                 className="mt-5 grid gap-5 sm:grid-cols-3 sm:items-end"
               >
-                <div>
+                <div className="w-full">
                   <label className={labelClass}>Date</label>
                   <DatePicker
                     selected={slotDate}
@@ -717,7 +717,7 @@ export default function AdminDashboard() {
                     wrapperClassName="w-full"
                   />
                 </div>
-                <div>
+                <div className="w-full">
                   <label className={labelClass}>Start</label>
                   <input
                     type="time"
@@ -729,7 +729,7 @@ export default function AdminDashboard() {
                     required
                   />
                 </div>
-                <div>
+                <div className="w-full">
                   <label className={labelClass}>End</label>
                   <input
                     type="time"
@@ -746,7 +746,7 @@ export default function AdminDashboard() {
                     type="submit"
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
-                    className="rounded-full bg-wine px-6 py-3 text-sm font-medium text-white transition hover:bg-ink"
+                    className="w-full sm:w-auto rounded-full bg-wine px-6 py-3 text-sm font-medium text-white transition hover:bg-ink"
                   >
                     Add Slot
                   </motion.button>
@@ -828,7 +828,7 @@ export default function AdminDashboard() {
                         onSubmit={confirmSlotSave}
                         className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end"
                       >
-                        <div>
+                        <div className="w-full">
                           <label className={labelClass}>Date</label>
                           <DatePicker
                             selected={editingSlotDate}
@@ -838,7 +838,7 @@ export default function AdminDashboard() {
                             wrapperClassName="w-full"
                           />
                         </div>
-                        <div>
+                        <div className="w-full">
                           <label className={labelClass}>Start</label>
                           <input
                             type="time"
@@ -853,7 +853,7 @@ export default function AdminDashboard() {
                             required
                           />
                         </div>
-                        <div>
+                        <div className="w-full">
                           <label className={labelClass}>End</label>
                           <input
                             type="time"
