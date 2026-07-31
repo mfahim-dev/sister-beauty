@@ -20,15 +20,27 @@ app.use(
 
 app.use(express.json());
 
-app.get("/api/health", (req, res) => {
+app.get(["/api/health", "/health"], (req, res) => {
   res.json({ status: "ok", message: "Sister Beauty API scaffold is running." });
 });
 
+// Route mounts under both /api/... and /... for failsafe compatibility
 app.use("/api/services", servicesRoutes);
+app.use("/services", servicesRoutes);
+
 app.use("/api/products", productsRoutes);
+app.use("/products", productsRoutes);
+
 app.use("/api/slots", slotsRoutes);
+app.use("/slots", slotsRoutes);
+
 app.use("/api/bookings", bookingsRoutes);
+app.use("/bookings", bookingsRoutes);
+
 app.use("/api/admin", adminRoutes);
+app.use("/admin", adminRoutes);
+
 app.use("/api/analytics", analyticsRoutes);
+app.use("/analytics", analyticsRoutes);
 
 module.exports = app;

@@ -2,9 +2,13 @@ import axios from "axios";
 
 // Determine base API URL for production (Vercel) vs local dev
 const getBaseUrl = () => {
-  const envUrl = import.meta.env.VITE_API_URL;
+  let envUrl = import.meta.env.VITE_API_URL;
   if (envUrl && typeof envUrl === "string" && envUrl.startsWith("http")) {
-    return envUrl.endsWith("/") ? envUrl.slice(0, -1) : envUrl;
+    envUrl = envUrl.endsWith("/") ? envUrl.slice(0, -1) : envUrl;
+    if (!envUrl.endsWith("/api")) {
+      envUrl += "/api";
+    }
+    return envUrl;
   }
   return import.meta.env.PROD
     ? "https://sister-beauty-server.onrender.com/api"
