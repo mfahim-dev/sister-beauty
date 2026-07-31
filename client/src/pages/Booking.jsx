@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   Printer,
   FileText,
+  ChevronDown,
 } from "lucide-react";
 import api from "../api/axios";
 import ReceiptModal from "../components/ReceiptModal";
@@ -37,6 +38,8 @@ export default function Booking() {
   const [selectedService, setSelectedService] = useState(
     preselectedServiceId || ""
   );
+  const [serviceDropdownOpen, setServiceDropdownOpen] = useState(false);
+  const serviceDropdownRef = useRef(null);
   const [date, setDate] = useState(null);
   const [slots, setSlots] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState("");
@@ -81,6 +84,20 @@ export default function Booking() {
     const day = String(d.getDate()).padStart(2, "0");
     return `${year}-${month}-${day}`;
   };
+
+  // Close custom service dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        serviceDropdownRef.current &&
+        !serviceDropdownRef.current.contains(event.target)
+      ) {
+        setServiceDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
 
   useEffect(() => {
     api
@@ -518,20 +535,80 @@ export default function Booking() {
                   {t("booking.serviceLabel") || "Select Treatment"}
                 </label>
               </div>
-              <select
-                value={selectedService}
-                onChange={(e) => setSelectedService(e.target.value)}
-                className={`${inputClass} custom-select cursor-pointer`}
-              >
-                <option value="">
-                  {t("booking.selectService") || "Choose a service..."}
-                </option>
-                {services.map((s) => (
-                  <option key={s._id} value={s._id}>
-                    {s.name?.[lang]} — €{s.price} ({s.durationMinutes} min)
-                  </option>
-                ))}
-              </select>
+              {/* Custom Luxury Service Dropdown */}
+              <div className="relative" ref={serviceDropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setServiceDropdownOpen((prev) => !prev)}
+                  className="flex w-full items-center justify-between rounded-xl border border-rosegold-200 bg-white/90 px-4 py-3.5 text-left text-ink transition focus:border-wine focus:outline-none focus:ring-2 focus:ring-wine/20 cursor-pointer shadow-xs min-h-[48px]"
+                >
+                  <span
+                    className={
+                      activeServiceObject
+                        ? "font-medium text-ink text-sm"
+                        : "text-warmgrey text-sm"
+                    }
+                  >
+                    {activeServiceObject
+                      ? `${getServiceName(activeServiceObject, lang)} — €${activeServiceObject.price} (${activeServiceObject.durationMinutes} min)`
+                      : t("booking.selectService") || "Choose a treatment..."}
+                  </span>
+                  <ChevronDown
+                    size={18}
+                    className={`text-wine transition-transform duration-200 shrink-0 ml-2 ${
+                      serviceDropdownOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                <AnimatePresence>
+                  {serviceDropdownOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute left-0 right-0 z-50 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-rosegold-200 bg-white/95 p-2 shadow-xl backdrop-blur-md space-y-1"
+                    >
+                      {services.map((s) => {
+                        const isSelected = selectedService === s._id;
+                        return (
+                          <button
+                            type="button"
+                            key={s._id}
+                            onClick={() => {
+                              setSelectedService(s._id);
+                              setServiceDropdownOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-left transition ${
+                              isSelected
+                                ? "bg-rosegold-100/70 border border-rosegold-300 font-semibold text-wine"
+                                : "text-ink hover:bg-rosegold-50"
+                            }`}
+                          >
+                            <div className="space-y-0.5">
+                              <p className="font-display text-sm font-medium text-ink">
+                                {s.name?.[lang]}
+                              </p>
+                              <p className="text-[11px] text-warmgrey">
+                                {s.durationMinutes} Minutes · Hypoallergenic
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="rounded-full bg-wine/10 px-2.5 py-1 text-xs font-bold text-wine">
+                                €{s.price}
+                              </span>
+                              {isSelected && (
+                                <Check size={16} className="text-wine shrink-0" />
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
               {fieldErrors.service && (
                 <p className="mt-1 text-xs text-wine">{fieldErrors.service}</p>
               )}
