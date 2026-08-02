@@ -1,8 +1,12 @@
 import { motion } from "framer-motion";
 import { X, Printer, ShieldCheck, Sparkles } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { siteConfig } from "../config/siteConfig";
 
 export default function ReceiptModal({ booking, onClose }) {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language || "en";
+
   if (!booking) return null;
 
   const handlePrint = () => {
@@ -16,10 +20,10 @@ export default function ReceiptModal({ booking, onClose }) {
 
   if (booking.service) {
     if (typeof booking.service === "object") {
-      if (typeof booking.service.name === "string") {
+      if (booking.service.name) {
+        serviceName = booking.service.name[lang] || booking.service.name.en || booking.service.name.it || "Beauty Treatment";
+      } else if (typeof booking.service.name === "string") {
         serviceName = booking.service.name;
-      } else if (booking.service.name) {
-        serviceName = booking.service.name.en || booking.service.name.it || "Beauty Treatment";
       }
       if (booking.service.price !== undefined) servicePrice = booking.service.price;
       if (booking.service.durationMinutes !== undefined) serviceDuration = booking.service.durationMinutes;
@@ -38,7 +42,7 @@ export default function ReceiptModal({ booking, onClose }) {
         try {
           const d = new Date(booking.slot.date);
           if (!isNaN(d.getTime())) {
-            dateStr = d.toLocaleDateString("en-US", {
+            dateStr = d.toLocaleDateString(lang === "it" ? "it-IT" : "en-US", {
               weekday: "long",
               year: "numeric",
               month: "long",
@@ -81,7 +85,7 @@ export default function ReceiptModal({ booking, onClose }) {
           <div className="text-center border-b border-rosegold-100 pb-5">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-rosegold-50 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-wine">
               <Sparkles size={12} />
-              Official Booking Receipt
+              {t("receipt.modalTitle") || "OFFICIAL APPOINTMENT RECEIPT"}
             </div>
             <h2 className="font-display text-2xl font-bold text-ink mt-2">
               {siteConfig.brandName}
@@ -92,7 +96,7 @@ export default function ReceiptModal({ booking, onClose }) {
           {/* Reference Badge */}
           <div className="flex items-center justify-between rounded-2xl bg-rosegold-50/70 p-4 border border-rosegold-200">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-warmgrey">Booking Reference</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-warmgrey">{t("receipt.bookingRef") || "Booking Reference"}</p>
               <p className="font-display text-xl font-bold text-wine">{refCode}</p>
             </div>
             <div className="text-right">
@@ -108,31 +112,31 @@ export default function ReceiptModal({ booking, onClose }) {
           {/* Details Table */}
           <div className="space-y-3 text-sm">
             <div className="flex justify-between border-b border-rosegold-100 pb-2">
-              <span className="text-warmgrey">Client Name:</span>
+              <span className="text-warmgrey">{t("receipt.name") || "Client Name"}:</span>
               <span className="font-medium text-ink">{booking.customerName || "—"}</span>
             </div>
             <div className="flex justify-between border-b border-rosegold-100 pb-2">
-              <span className="text-warmgrey">Email Address:</span>
+              <span className="text-warmgrey">{t("receipt.email") || "Email Address"}:</span>
               <span className="font-medium text-ink">{booking.customerEmail || "—"}</span>
             </div>
             <div className="flex justify-between border-b border-rosegold-100 pb-2">
-              <span className="text-warmgrey">Phone Number:</span>
+              <span className="text-warmgrey">{t("receipt.phone") || "Phone Number"}:</span>
               <span className="font-medium text-ink">{booking.customerPhone || "—"}</span>
             </div>
             <div className="flex justify-between border-b border-rosegold-100 pb-2">
-              <span className="text-warmgrey">Selected Service:</span>
+              <span className="text-warmgrey">{t("receipt.treatment") || "Selected Service"}:</span>
               <span className="font-medium text-ink">{serviceName}</span>
             </div>
             <div className="flex justify-between border-b border-rosegold-100 pb-2">
-              <span className="text-warmgrey">Duration:</span>
-              <span className="font-medium text-ink">{serviceDuration} Minutes</span>
+              <span className="text-warmgrey">{t("receipt.duration") || "Duration"}:</span>
+              <span className="font-medium text-ink">{serviceDuration} {t("services.minutes") || "Minutes"}</span>
             </div>
             <div className="flex justify-between border-b border-rosegold-100 pb-2">
-              <span className="text-warmgrey">Date & Time:</span>
+              <span className="text-warmgrey">{t("booking.dateTime") || "Date & Time:"}</span>
               <span className="font-medium text-wine">{dateStr} {timeStr ? `(${timeStr})` : ""}</span>
             </div>
             <div className="flex justify-between pt-1 text-base">
-              <span className="font-display font-semibold text-ink">Total Amount Due at Studio:</span>
+              <span className="font-display font-semibold text-ink">{t("receipt.balanceDue") || "Total Amount Due at Studio"}:</span>
               <span className="font-display font-bold text-wine">€{servicePrice}</span>
             </div>
           </div>
@@ -156,7 +160,7 @@ export default function ReceiptModal({ booking, onClose }) {
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-wine py-3 text-xs font-semibold uppercase tracking-wider text-white shadow-md transition hover:bg-ink"
               >
                 <Printer size={15} />
-                <span>Save Receipt</span>
+                <span>{t("receipt.downloadPdf") || "Save Receipt"}</span>
               </button>
             </div>
           )}

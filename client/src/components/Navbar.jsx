@@ -29,7 +29,7 @@ export default function Navbar() {
   };
 
   const linkClass = ({ isActive }) =>
-    `px-3 py-1.5 text-xs font-semibold tracking-wider uppercase transition rounded-full whitespace-nowrap ${
+    `px-3 py-1.5 xl:px-4 xl:py-2 text-xs xl:text-xs 3xl:text-sm font-semibold tracking-wider uppercase transition rounded-full whitespace-nowrap ${
       isActive
         ? "bg-wine text-white shadow-2xs font-bold"
         : "text-warmgrey hover:text-wine hover:bg-rosegold-50/50"
@@ -39,16 +39,16 @@ export default function Navbar() {
     <button
       type="button"
       onClick={toggleLanguage}
-      className="relative flex h-7 w-14 items-center rounded-full border border-rosegold-200 bg-white/90 px-0.5 shadow-2xs transition hover:border-wine shrink-0"
+      className="relative flex h-7 w-14 xl:h-8 xl:w-16 items-center rounded-full border border-rosegold-200 bg-white/90 px-0.5 shadow-2xs transition hover:border-wine shrink-0"
       aria-label="Toggle language"
     >
       <motion.div
         layout
         transition={{ type: "spring", stiffness: 500, damping: 30 }}
-        className="absolute h-5 w-5 rounded-full bg-wine shadow-xs"
-        style={{ left: i18n.language === "en" ? "3px" : "calc(100% - 23px)" }}
+        className="absolute h-5 w-5 xl:h-6 xl:w-6 rounded-full bg-wine shadow-xs"
+        style={{ left: i18n.language === "en" ? "3px" : "calc(100% - 27px)" }}
       />
-      <span className="relative z-10 flex w-full justify-between px-1 text-[10px] font-bold tracking-wide">
+      <span className="relative z-10 flex w-full justify-between px-1 text-[10px] xl:text-xs font-bold tracking-wide">
         <span
           className={i18n.language === "en" ? "text-white" : "text-warmgrey"}
         >
@@ -67,27 +67,27 @@ export default function Navbar() {
     <header
       className={`sticky top-0 z-40 transition-all duration-300 ${
         scrolled
-          ? "bg-white/95 border-b border-rosegold-200/80 shadow-sm backdrop-blur-md py-3"
-          : "bg-white/80 border-b border-rosegold-100/60 backdrop-blur-sm py-4"
+          ? "bg-white/95 border-b border-rosegold-200/80 shadow-sm backdrop-blur-md py-3 xl:py-3.5"
+          : "bg-white/80 border-b border-rosegold-100/60 backdrop-blur-sm py-4 xl:py-5"
       }`}
     >
-      <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between px-4 sm:px-6 md:px-10">
+      <div className="mx-auto flex w-full max-w-[1920px] items-center justify-between px-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 2xl:px-16">
         {/* Brand Logo - Clean Single Line */}
         <Link
           to="/"
           onClick={() => setMobileOpen(false)}
-          className="flex items-center gap-2 group whitespace-nowrap shrink-0"
+          className="flex items-center gap-2.5 group whitespace-nowrap shrink-0"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-rosegold-100 text-wine transition group-hover:scale-105">
-            <Sparkles size={14} />
+          <span className="flex h-7 w-7 xl:h-8 xl:w-8 items-center justify-center rounded-full bg-rosegold-100 text-wine transition group-hover:scale-105">
+            <Sparkles size={15} />
           </span>
-          <span className="font-display text-lg font-bold tracking-tight text-ink md:text-xl whitespace-nowrap">
+          <span className="font-display text-lg font-bold tracking-tight text-ink md:text-xl xl:text-2xl whitespace-nowrap">
             Sister Beauty
           </span>
         </Link>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden items-center gap-1.5 md:flex lg:gap-2">
+        <nav className="hidden items-center gap-1.5 md:flex lg:gap-2 xl:gap-3">
           {navLinks.map((link) => (
             <NavLink key={link.path} to={link.path} className={linkClass}>
               {t(link.labelKey)}
@@ -95,7 +95,7 @@ export default function Navbar() {
           ))}
           {isAuthenticated && (
             <NavLink to="/admin/dashboard" className={linkClass}>
-              Admin
+              {t("nav.admin") || "Admin"}
             </NavLink>
           )}
 
@@ -143,7 +143,7 @@ export default function Navbar() {
                   onClick={() => setMobileOpen(false)}
                   className={linkClass}
                 >
-                  Admin
+                  {t("nav.admin") || "Admin"}
                 </NavLink>
               )}
             </div>

@@ -1,7 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const auth = require('../middleware/auth');
-const { registerAdmin, login, changePassword, getAdmins } = require('../controllers/admin');
+const {
+  registerAdmin,
+  login,
+  changePassword,
+  getAdmins,
+  resetPasswordWithRecoveryKey,
+  resetAdminPasswordBySuperAdmin,
+  deleteAdminBySuperAdmin,
+} = require('../controllers/admin');
 
 // Optional auth helper for register: decodes JWT token if present
 const optionalAuth = (req, res, next) => {
@@ -14,7 +22,10 @@ const optionalAuth = (req, res, next) => {
 
 router.post('/register', optionalAuth, registerAdmin);
 router.post('/login', login);
+router.post('/reset-password', resetPasswordWithRecoveryKey);
 router.put('/change-password', auth, changePassword);
+router.put('/reset-admin-password', auth, resetAdminPasswordBySuperAdmin);
+router.delete('/:id', auth, deleteAdminBySuperAdmin);
 router.get('/list', auth, getAdmins);
 
 module.exports = router;

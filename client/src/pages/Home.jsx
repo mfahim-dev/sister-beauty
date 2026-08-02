@@ -98,11 +98,11 @@ export default function Home() {
     <div className="space-y-16 pb-16 lg:space-y-24 lg:pb-24">
       {/* Dynamic Hero Banner Slider */}
       <section
-        className="relative mx-auto w-full max-w-[1600px] px-4 pt-4 sm:px-6 md:px-8"
+        className="relative mx-auto w-full max-w-[1920px] px-4 pt-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 2xl:px-16"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
       >
-        <div className="relative min-h-[580px] overflow-hidden rounded-3xl border border-rosegold-200 bg-gradient-to-br from-rosegold-50 via-white to-rosegold-100/60 shadow-xl sm:min-h-[620px] lg:min-h-[660px]">
+        <div className="relative min-h-[580px] overflow-hidden rounded-3xl border border-rosegold-200 bg-gradient-to-br from-rosegold-50 via-white to-rosegold-100/60 shadow-xl sm:min-h-[620px] lg:min-h-[660px] xl:min-h-[700px] 2xl:min-h-[740px]">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeSlide.id}
@@ -110,29 +110,29 @@ export default function Home() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.7 }}
-              className="grid min-h-[580px] grid-cols-1 gap-8 p-6 sm:min-h-[620px] sm:p-10 lg:min-h-[660px] lg:grid-cols-12 lg:items-center lg:p-12"
+              className="grid min-h-[580px] grid-cols-1 gap-8 p-6 sm:min-h-[620px] sm:p-10 lg:min-h-[660px] xl:min-h-[700px] 2xl:min-h-[740px] lg:grid-cols-12 lg:items-center lg:p-12 xl:p-16"
             >
               {/* Left Column: Copy & Actions */}
               <motion.div
                 initial={{ opacity: 0, x: -30 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ duration: 0.6, delay: 0.1 }}
-                className="z-10 flex flex-col justify-center space-y-6 lg:col-span-7"
+                className="z-10 flex flex-col justify-center space-y-6 lg:col-span-7 xl:space-y-8"
               >
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-rosegold-200 bg-white/90 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-wine shadow-xs backdrop-blur">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-rosegold-200 bg-white/90 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-wine shadow-xs backdrop-blur xl:text-xs xl:px-4 xl:py-1.5">
                     <Sparkles size={13} className="text-wine" />
                     {activeSlide.badge[lang]}
                   </span>
                 </div>
 
-                <h1 className="font-display text-4xl font-medium tracking-tight text-ink sm:text-5xl lg:text-6xl leading-[1.12]">
+                <h1 className="font-display text-4xl font-medium tracking-tight text-ink sm:text-5xl lg:text-6xl xl:text-6xl 2xl:text-7xl leading-[1.1]">
                   {activeSlide.title[lang]}
                 </h1>
 
-                <LashCurl className="h-8 w-36 text-wine" delay={0.2} />
+                <LashCurl className="h-8 w-36 xl:h-10 xl:w-44 text-wine" delay={0.2} />
 
-                <p className="max-w-xl text-base leading-relaxed text-warmgrey sm:text-lg">
+                <p className="max-w-xl text-base leading-relaxed text-warmgrey sm:text-lg xl:text-xl xl:max-w-2xl">
                   {activeSlide.subtitle[lang]}
                 </p>
 
@@ -141,7 +141,7 @@ export default function Home() {
                     <motion.button
                       whileHover={{ scale: 1.03 }}
                       whileTap={{ scale: 0.97 }}
-                      className="inline-flex items-center gap-2 rounded-full bg-wine px-7 py-3.5 text-sm font-medium text-white shadow-md transition hover:bg-ink"
+                      className="inline-flex items-center gap-2 rounded-full bg-wine px-7 py-3.5 xl:px-8 xl:py-4 text-sm xl:text-base font-medium text-white shadow-md transition hover:bg-ink"
                     >
                       <span>{activeSlide.ctaText[lang]}</span>
                       <ArrowRight size={16} />
@@ -149,26 +149,26 @@ export default function Home() {
                   </Link>
 
                   <Link to="/services">
-                    <button className="rounded-full border border-rosegold-200 bg-white/80 px-6 py-3.5 text-sm font-medium text-ink transition hover:border-wine hover:text-wine">
+                    <button className="rounded-full border border-rosegold-200 bg-white/80 px-6 py-3.5 xl:px-7 xl:py-4 text-sm xl:text-base font-medium text-ink transition hover:border-wine hover:text-wine">
                       {t("home.viewAll") || "View Menu"}
                     </button>
                   </Link>
                 </div>
 
                 {/* Trust Badges */}
-                <div className="flex flex-wrap items-center gap-6 pt-4 text-xs text-warmgrey">
+                <div className="flex flex-wrap items-center gap-6 pt-4 text-xs xl:text-sm text-warmgrey">
                   <div className="flex items-center gap-1.5">
                     <div className="flex text-amber-500">
                       {[...Array(5)].map((_, i) => (
-                        <Star key={i} size={13} fill="currentColor" />
+                        <Star key={i} size={14} fill="currentColor" />
                       ))}
                     </div>
-                    <span className="font-medium text-ink">5.0 Star Rating</span>
+                    <span className="font-medium text-ink">{t("home.starRating") || "5.0 Star Rating"}</span>
                   </div>
                   <span className="hidden sm:inline">•</span>
                   <div className="flex items-center gap-1.5">
-                    <ShieldCheck size={14} className="text-emerald-700" />
-                    <span>Certified Lash & Brow Specialist</span>
+                    <ShieldCheck size={15} className="text-emerald-700" />
+                    <span>{t("home.certifiedSpecialist") || "Certified Lash & Brow Specialist"}</span>
                   </div>
                 </div>
               </motion.div>
@@ -180,11 +180,11 @@ export default function Home() {
                 transition={{ duration: 0.7, delay: 0.2 }}
                 className="relative flex items-center justify-center lg:col-span-5"
               >
-                <div className="relative w-full max-w-md overflow-hidden rounded-2xl border-2 border-white/80 shadow-2xl transition-transform duration-500 hover:scale-[1.01]">
+                <div className="relative w-full max-w-md xl:max-w-lg 2xl:max-w-xl overflow-hidden rounded-2xl border-2 border-white/80 shadow-2xl transition-transform duration-500 hover:scale-[1.01]">
                   <img
                     src={activeSlide.image}
                     alt={activeSlide.title[lang]}
-                    className="h-80 w-full object-cover sm:h-96 lg:h-[420px]"
+                    className="h-80 w-full object-cover sm:h-96 lg:h-[440px] xl:h-[480px] 2xl:h-[540px]"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-ink/30 via-transparent to-transparent" />
                 </div>
@@ -193,10 +193,10 @@ export default function Home() {
           </AnimatePresence>
 
           {/* Navigation Controls: Arrows & Dots */}
-          <div className="absolute bottom-5 right-6 z-20 flex items-center gap-3 sm:bottom-8 sm:right-10">
+          <div className="absolute bottom-5 right-6 z-20 flex items-center gap-3 sm:bottom-8 sm:right-10 xl:bottom-10 xl:right-14">
             <button
               onClick={handlePrev}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-rosegold-200 bg-white/90 text-ink shadow-sm transition hover:bg-wine hover:text-white"
+              className="flex h-10 w-10 xl:h-12 xl:w-12 items-center justify-center rounded-full border border-rosegold-200 bg-white/90 text-ink shadow-sm transition hover:bg-wine hover:text-white"
               aria-label="Previous slide"
             >
               <ChevronLeft size={18} />
@@ -220,7 +220,7 @@ export default function Home() {
 
             <button
               onClick={handleNext}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-rosegold-200 bg-white/90 text-ink shadow-sm transition hover:bg-wine hover:text-white"
+              className="flex h-10 w-10 xl:h-12 xl:w-12 items-center justify-center rounded-full border border-rosegold-200 bg-white/90 text-ink shadow-sm transition hover:bg-wine hover:text-white"
               aria-label="Next slide"
             >
               <ChevronRight size={18} />
@@ -230,45 +230,45 @@ export default function Home() {
       </section>
 
       {/* Featured Services Section */}
-      <section className="mx-auto max-w-[1600px] px-4 sm:px-6 md:px-10">
-        <div className="grid gap-8 md:gap-10 lg:grid-cols-12 lg:items-start">
-          <div className="space-y-4 lg:col-span-4">
+      <section className="mx-auto max-w-[1920px] px-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 2xl:px-16">
+        <div className="grid gap-8 md:gap-10 lg:grid-cols-12 lg:items-start xl:gap-12">
+          <div className="space-y-4 lg:col-span-4 xl:col-span-4">
             <span className="text-xs font-semibold uppercase tracking-[0.3em] text-warmgrey">
-              Popular Treatments
+              {t("home.popularTreatments") || "Popular Treatments"}
             </span>
-            <h2 className="font-display text-3xl font-medium text-ink sm:text-4xl">
-              Featured Studio Services
+            <h2 className="font-display text-3xl font-medium text-ink sm:text-4xl xl:text-5xl">
+              {t("home.featuredTitle") || "Featured Studio Services"}
             </h2>
-            <p className="text-warmgrey">
-              Explore our most requested beauty treatments in Rome, crafted with premium hypoallergenic materials.
+            <p className="text-warmgrey xl:text-lg">
+              {t("home.featuredDesc") || "Explore our most requested beauty treatments in Rome, crafted with premium hypoallergenic materials."}
             </p>
-            <Link to="/services" className="inline-flex items-center gap-2 font-medium text-wine underline underline-offset-4">
-              <span>Explore All Treatments</span>
+            <Link to="/services" className="inline-flex items-center gap-2 font-medium text-wine underline underline-offset-4 xl:text-lg">
+              <span>{t("home.exploreAll") || "Explore All Treatments"}</span>
               <ArrowRight size={16} />
             </Link>
           </div>
 
-          <div className="grid gap-5 sm:grid-cols-2 lg:col-span-8">
+          <div className="grid gap-5 sm:grid-cols-2 lg:col-span-8 2xl:grid-cols-3 xl:gap-6">
             {services.map((service) => (
               <motion.div
                 key={service._id}
                 whileHover={{ y: -4 }}
-                className="flex flex-col justify-between rounded-2xl border border-rosegold-200 bg-white/80 p-6 shadow-sm backdrop-blur"
+                className="flex flex-col justify-between rounded-2xl border border-rosegold-200 bg-white/80 p-6 xl:p-8 shadow-sm backdrop-blur"
               >
                 <div>
-                  <h3 className="font-display text-xl text-ink">
+                  <h3 className="font-display text-xl xl:text-2xl text-ink">
                     {service.name?.[lang]}
                   </h3>
-                  <p className="mt-2 text-sm text-warmgrey line-clamp-2">
+                  <p className="mt-2 text-sm xl:text-base text-warmgrey line-clamp-3">
                     {service.description?.[lang]}
                   </p>
                 </div>
                 <div className="mt-6 flex items-center justify-between border-t border-rosegold-100 pt-4">
-                  <span className="font-display text-lg font-medium text-wine">
+                  <span className="font-display text-lg xl:text-xl font-medium text-wine">
                     €{service.price}
                   </span>
-                  <span className="text-xs text-warmgrey">
-                    {service.durationMinutes} min
+                  <span className="text-xs xl:text-sm text-warmgrey">
+                    {service.durationMinutes} {t("home.min") || "min"}
                   </span>
                 </div>
               </motion.div>

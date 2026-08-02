@@ -1,4 +1,4 @@
-const { jwtSecret } = require('../config/env');
+const { jwtSecret, adminRecoveryKey } = require('../config/env');
 const Admin = require('../models/Admin');
 const jwt = require('jsonwebtoken');
 
@@ -125,5 +125,96 @@ exports.getAdmins = async (req, res) => {
     res.json(admins);
   } catch (err) {
     res.status(500).json({ message: 'Error fetching admins', error: err.message });
+  }
+};
+
+// POST reset password using Master Recovery Key (Forgot Password)
+exports.resetPasswordWithRecoveryKey = async (req, res) => {
+  try {
+    const { username, recoveryKey, newPassword } = req.body;
+    if (!username || !recoveryKey || !newPassword) {
+      return res.status(400).json({ message: 'Username, recovery key, and new password are required.' });
+    }
+
+    if (recoveryKey.trim() !== adminRecoveryKey) {
+      return res.status(401).json({ message: 'Invalid Master Security Recovery Key.' });
+    }
+
+    const admin = await Admin.findOne({ username: username.trim() });
+    if (!admin) {
+      return res.status(404).json({ message: 'Admin user not found.' });
+    }
+
+    // Validate strong new password
+    const strengthError = Admin.validatePasswordStrength(newPassword);
+    if (strengthError) {
+      return res.status(400).json({ message: strengthError });
+    }
+
+    admin.password = newPassword;
+    await admin.save();
+
+    res.json({ message: 'Admin password reset successfully. You can now log in with your new password.' });
+  } catch (err) {
+    res.status(500).json({ message: 'Error resetting admin password', error: err.message });
+  }
+};
+
+// PUT reset password for any admin by Super Admin
+exports.resetAdminPasswordBySuperAdmin = async (req, res) => {
+  try {
+    if (!req.admin || !req.admin.isSuperAdmin) {
+      return res.status(403).json({ message: 'Forbidden: Only root user / super admin can reset passwords for other admins.' });
+    }
+
+    const { adminId, newPassword } = req.body;
+    if (!adminId || !newPassword) {
+      return res.status(400).json({ message: 'Admin ID and new password are required.' });
+    }
+
+    const admin = await Admin.findById(adminId);
+    if (!admin) {
+      return res.status(404).json({ message: 'Admin account not found.' });
+    }
+
+    const strengthError = Admin.validatePasswordStrength(newPassword);
+    if (strengthError) {
+      return res.status(400).json({ message: strengthError });
+    }
+
+    admin.password = newPassword;
+    await admin.save();
+
+    res.json({ message: `Password for admin "${admin.username}" reset successfully.` });
+  } catch (err) {
+    res.status(500).json({ message: 'Error resetting password', error: err.message });
+  }
+};
+
+// DELETE remove an admin by Super Admin
+exports.deleteAdminBySuperAdmin = async (req, res) => {
+  try {
+    if (!req.admin || !req.admin.isSuperAdmin) {
+      return res.status(403).json({ message: 'Forbidden: Only root user / super admin can delete admins.' });
+    }
+
+    const { id } = req.params;
+    if (id === req.admin.id) {
+      return res.status(400).json({ message: 'Super admin cannot delete their own account.' });
+    }
+
+    const admin = await Admin.findById(id);
+    if (!admin) {
+      return res.status(404).json({ message: 'Admin account not found.' });
+    }
+
+    if (admin.isSuperAdmin) {
+      return res.status(403).json({ message: 'Cannot delete a Root Super Admin account.' });
+    }
+
+    await Admin.findByIdAndDelete(id);
+    res.json({ message: `Admin "${admin.username}" deleted successfully.` });
+  } catch (err) {
+    res.status(500).json({ message: 'Error deleting admin', error: err.message });
   }
 };

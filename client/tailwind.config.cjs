@@ -25,6 +25,11 @@ module.exports = {
         display: ['Fraunces', 'serif'],
         body: ['Manrope', 'sans-serif'],
       },
+      screens: {
+        'xs': '475px',
+        '3xl': '1728px',
+        '4xl': '1920px',
+      },
     },
   },
   plugins: [],

@@ -55,6 +55,15 @@ export default function Booking() {
   const [statusMessage, setStatusMessage] = useState("");
   const [confirmedBooking, setConfirmedBooking] = useState(null);
 
+  const [activeTab, setActiveTab] = useState("reserve");
+  const [lookupQuery, setLookupQuery] = useState("");
+  const [userBookings, setUserBookings] = useState([]);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupStatus, setLookupStatus] = useState("");
+  const [cancelStatus, setCancelStatus] = useState("");
+  const [viewReceiptBooking, setViewReceiptBooking] = useState(null);
+  const [confirmCancelBooking, setConfirmCancelBooking] = useState(null);
+
   const generateGoogleCalendarUrl = (b) => {
     if (!b) return "#";
     try {
@@ -231,14 +240,6 @@ export default function Booking() {
     }
   };
 
-  const [activeTab, setActiveTab] = useState("reserve");
-  const [lookupQuery, setLookupQuery] = useState("");
-  const [userBookings, setUserBookings] = useState([]);
-  const [lookupLoading, setLookupLoading] = useState(false);
-  const [lookupStatus, setLookupStatus] = useState("");
-  const [cancelStatus, setCancelStatus] = useState("");
-  const [viewReceiptBooking, setViewReceiptBooking] = useState(null);
-
   const handleLookup = async (e) => {
     e.preventDefault();
     if (!lookupQuery.trim()) {
@@ -294,18 +295,36 @@ export default function Booking() {
         />
       )}
 
+      {/* Cancellation Confirmation Modal */}
+      {confirmCancelBooking && (
+        <ConfirmModal
+          isOpen={!!confirmCancelBooking}
+          onClose={() => setConfirmCancelBooking(null)}
+          onConfirm={async () => {
+            const ref = confirmCancelBooking.bookingReference || confirmCancelBooking._id;
+            setConfirmCancelBooking(null);
+            await handleCancelBooking(ref);
+          }}
+          title={isIt ? `Annullare Prenotazione ${confirmCancelBooking.bookingReference || ''}?` : `Cancel Appointment ${confirmCancelBooking.bookingReference || ''}?`}
+          description={isIt ? "Sei sicura di voler annullare questo appuntamento? L'orario verrà liberato e reso disponibile per altri clienti." : "Are you sure you want to cancel this appointment? Your reserved time slot will be released back to open bookings."}
+          confirmText={isIt ? "Sì, Annulla" : "Yes, Cancel Appointment"}
+          cancelText={isIt ? "Mantieni Appuntamento" : "Keep Appointment"}
+          type="warning"
+        />
+      )}
+
       {/* Header Banner */}
-      <section className="mx-auto max-w-[1600px] px-4 sm:px-6 md:px-10">
-        <div className="rounded-3xl border border-rosegold-200 bg-gradient-to-br from-rosegold-50 via-white to-rosegold-100/60 p-6 sm:p-8 md:p-12 shadow-sm backdrop-blur">
-          <div className="max-w-2xl space-y-4">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-rosegold-200 bg-white px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-wine shadow-xs">
+      <section className="mx-auto max-w-[1920px] px-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 2xl:px-16">
+        <div className="rounded-3xl border border-rosegold-200 bg-gradient-to-br from-rosegold-50 via-white to-rosegold-100/60 p-6 sm:p-8 md:p-12 xl:p-16 shadow-sm backdrop-blur">
+          <div className="max-w-3xl space-y-4">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-rosegold-200 bg-white px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-wine shadow-xs xl:text-xs xl:px-4 xl:py-1.5">
               <Sparkles size={13} className="text-wine" />
-              Online Reservation Portal
+              {t("booking.badge") || "Online Reservation Portal"}
             </span>
-            <h1 className="font-display text-4xl font-medium tracking-tight text-ink sm:text-5xl">
+            <h1 className="font-display text-4xl font-medium tracking-tight text-ink sm:text-5xl xl:text-6xl 2xl:text-7xl leading-[1.1]">
               {t("booking.title") || "Reserve Your Studio Appointment"}
             </h1>
-            <p className="text-base text-warmgrey">
+            <p className="text-base text-warmgrey xl:text-xl xl:max-w-2xl">
               {t("booking.description") ||
                 "Select your desired treatment and date to instantly lock in your appointment."}
             </p>
@@ -315,48 +334,48 @@ export default function Booking() {
           <div className="mt-8 flex flex-wrap gap-3 border-t border-rosegold-200/60 pt-6">
             <button
               onClick={() => setActiveTab("reserve")}
-              className={`rounded-full px-5 py-2.5 text-xs font-semibold tracking-wide transition ${
+              className={`rounded-full px-5 py-2.5 xl:px-6 xl:py-3 text-xs xl:text-sm font-semibold tracking-wide transition ${
                 activeTab === "reserve"
                   ? "bg-wine text-white shadow-sm"
                   : "bg-white/90 text-warmgrey border border-rosegold-200 hover:border-wine hover:text-wine"
               }`}
             >
-              Reserve New Appointment
+              {t("booking.tabReserve") || "Reserve New Appointment"}
             </button>
             <button
               onClick={() => setActiveTab("lookup")}
-              className={`rounded-full px-5 py-2.5 text-xs font-semibold tracking-wide transition ${
+              className={`rounded-full px-5 py-2.5 xl:px-6 xl:py-3 text-xs xl:text-sm font-semibold tracking-wide transition ${
                 activeTab === "lookup"
                   ? "bg-wine text-white shadow-sm"
                   : "bg-white/90 text-warmgrey border border-rosegold-200 hover:border-wine hover:text-wine"
               }`}
             >
-              Lookup / Cancel via Reference Code (Free)
+              {t("booking.tabLookup") || "Lookup / Cancel via Reference Code (Free)"}
             </button>
           </div>
         </div>
       </section>
 
       {/* Main Booking / Lookup Container */}
-      <section className="mx-auto max-w-[1600px] px-4 sm:px-6 md:px-10">
+      <section className="mx-auto max-w-[1920px] px-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 2xl:px-16">
         {activeTab === "lookup" ? (
           <div className="mx-auto max-w-2xl rounded-3xl border border-rosegold-200 bg-white/80 p-8 shadow-sm backdrop-blur">
             <h2 className="font-display text-2xl font-medium text-ink">
-              Manage Appointment or Cancel
+              {t("booking.lookupTitle") || "Manage Appointment or Cancel"}
             </h2>
             <p className="mt-2 text-sm text-warmgrey">
-              Enter your Booking Reference Code (e.g. <strong className="text-wine">SB-8492</strong>) or Email address to view your details, download your receipt, or cancel free of charge.
+              {t("booking.lookupDesc") || "Enter your Booking Reference Code (e.g. SB-8492) or Email address to view your details, download your receipt, or cancel free of charge."}
             </p>
 
             <form onSubmit={handleLookup} className="mt-6 space-y-4">
               <div>
-                <label className={labelClass}>Booking Reference Code or Email</label>
+                <label className={labelClass}>{t("booking.lookupInputLabel") || "Booking Reference Code or Email"}</label>
                 <input
                   type="text"
                   value={lookupQuery}
                   onChange={(e) => setLookupQuery(e.target.value)}
                   className={inputClass}
-                  placeholder="e.g. SB-8492 or email@example.com"
+                  placeholder={t("booking.lookupInputPlaceholder") || "e.g. SB-8492 or email@example.com"}
                   required
                 />
               </div>
@@ -377,13 +396,13 @@ export default function Booking() {
                 disabled={lookupLoading}
                 className="w-full rounded-full bg-wine py-3.5 text-sm font-medium text-white transition hover:bg-ink shadow-sm"
               >
-                {lookupLoading ? "Searching..." : "Lookup Appointment"}
+                {lookupLoading ? (t("booking.searching") || "Searching...") : (t("booking.lookupBtn") || "Lookup Appointment")}
               </button>
             </form>
 
             {userBookings.length > 0 && (
               <div className="mt-8 border-t border-rosegold-100 pt-6 space-y-4">
-                <h3 className="font-display text-lg text-ink font-medium">Your Appointments</h3>
+                <h3 className="font-display text-lg text-ink font-medium">{t("booking.yourAppointments") || "Your Appointments"}</h3>
                 {userBookings.map((b) => (
                   <div key={b._id} className="rounded-2xl border border-rosegold-200 bg-white/90 p-5 shadow-xs space-y-3">
                     <div className="flex items-start justify-between">
@@ -410,16 +429,16 @@ export default function Booking() {
                         className="flex-1 rounded-full border border-rosegold-200 bg-white py-2 text-xs font-semibold text-ink transition hover:border-wine hover:text-wine flex items-center justify-center gap-1.5"
                       >
                         <FileText size={14} />
-                        <span>Save Receipt</span>
+                        <span>{t("booking.saveReceipt") || "Save Receipt"}</span>
                       </button>
 
                       {b.status !== "cancelled" && b.status !== "completed" && (
                         <button
                           type="button"
-                          onClick={() => handleCancelBooking(b.bookingReference || b._id)}
+                          onClick={() => setConfirmCancelBooking(b)}
                           className="flex-1 rounded-full border border-rose-200 bg-rose-50/50 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
                         >
-                          Cancel Appointment (Free)
+                          {t("booking.cancelFree") || "Cancel Appointment (Free)"}
                         </button>
                       )}
                     </div>
@@ -444,10 +463,10 @@ export default function Booking() {
                 Ref Code: {confirmedBooking.bookingReference || confirmedBooking._id}
               </span>
               <h2 className="mt-3 font-display text-3xl font-medium text-ink sm:text-4xl">
-                Appointment Confirmed!
+                {t("booking.confirmedTitle") || "Appointment Confirmed!"}
               </h2>
               <p className="mt-2 text-sm text-warmgrey">
-                Your appointment is locked in. Save your reference code or receipt below.
+                {t("booking.confirmedDesc") || "Your appointment is locked in. Save your reference code or receipt below."}
               </p>
             </div>
 
@@ -457,17 +476,17 @@ export default function Booking() {
                 <span className="font-semibold text-ink">{confirmedBooking.customerName}</span>
               </div>
               <div className="flex items-center justify-between border-b border-rosegold-200/60 pb-3">
-                <span className="text-warmgrey">Treatment:</span>
+                <span className="text-warmgrey">{t("booking.selectedTreatment") || "Treatment:"}</span>
                 <span className="font-semibold text-ink">{getServiceName(confirmedBooking.service, lang)}</span>
               </div>
               <div className="flex items-center justify-between border-b border-rosegold-200/60 pb-3">
-                <span className="text-warmgrey">Date & Time:</span>
+                <span className="text-warmgrey">{t("booking.dateTime") || "Date & Time:"}</span>
                 <span className="font-semibold text-wine">
                   {confirmedBooking.slot?.date ? new Date(confirmedBooking.slot.date).toLocaleDateString() : ""} {confirmedBooking.slot?.startTime ? `at ${confirmedBooking.slot.startTime}` : ""}
                 </span>
               </div>
               <div className="flex items-center justify-between pt-1">
-                <span className="font-display font-semibold text-ink">Total Due at Studio:</span>
+                <span className="font-display font-semibold text-ink">{t("booking.totalDue") || "Total Due at Studio:"}</span>
                 <span className="font-display text-xl font-bold text-wine">€{confirmedBooking.service?.price || 0}</span>
               </div>
             </div>
@@ -480,7 +499,7 @@ export default function Booking() {
                 className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-wine px-6 py-3 text-xs font-semibold uppercase tracking-wider text-white shadow-md transition hover:bg-ink"
               >
                 <FileText size={15} />
-                <span>Save Receipt</span>
+                <span>{t("booking.saveReceipt") || "Save Receipt"}</span>
               </button>
 
               <a
@@ -489,7 +508,7 @@ export default function Booking() {
                 rel="noopener noreferrer"
                 className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-rosegold-200 bg-white px-6 py-3 text-xs font-semibold text-ink transition hover:border-wine hover:text-wine shadow-xs"
               >
-                <span>Add to Google Calendar</span>
+                <span>{t("booking.addToGoogleCal") || "Add to Google Calendar"}</span>
               </a>
 
               <a
@@ -498,7 +517,7 @@ export default function Booking() {
                 rel="noopener noreferrer"
                 className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-full bg-emerald-600 px-6 py-3 text-xs font-semibold text-white transition hover:bg-emerald-700 shadow-xs"
               >
-                <span>Message Studio on WhatsApp</span>
+                <span>{t("booking.msgWhatsapp") || "Message Studio on WhatsApp"}</span>
               </a>
             </div>
 
@@ -510,7 +529,7 @@ export default function Booking() {
                 }}
                 className="text-xs font-medium text-warmgrey underline underline-offset-4 hover:text-ink"
               >
-                Book Another Appointment
+                {t("booking.bookAnother") || "Book Another Appointment"}
               </button>
             </div>
           </motion.div>
@@ -523,7 +542,7 @@ export default function Booking() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="space-y-6 rounded-3xl border border-rosegold-200 bg-white/80 p-6 shadow-sm backdrop-blur sm:p-8 md:col-span-7"
+            className="space-y-6 rounded-3xl border border-rosegold-200 bg-white/80 p-6 shadow-sm backdrop-blur sm:p-8 xl:p-10 md:col-span-7"
           >
             {/* Step 1: Treatment Selection */}
             <div>
@@ -532,7 +551,7 @@ export default function Booking() {
                   1
                 </span>
                 <label className="font-display text-lg text-ink font-medium">
-                  {t("booking.serviceLabel") || "Select Treatment"}
+                  {t("booking.step1") || "Select Treatment"}
                 </label>
               </div>
               {/* Custom Luxury Service Dropdown */}
@@ -591,7 +610,7 @@ export default function Booking() {
                                 {s.name?.[lang]}
                               </p>
                               <p className="text-[11px] text-warmgrey">
-                                {s.durationMinutes} Minutes · Hypoallergenic
+                                {s.durationMinutes} {t("services.minutes") || "Minutes"} · Hypoallergenic
                               </p>
                             </div>
                             <div className="flex items-center gap-2">
@@ -621,7 +640,7 @@ export default function Booking() {
                   2
                 </span>
                 <label className="font-display text-lg text-ink font-medium">
-                  {t("booking.dateLabel") || "Choose Date & Available Time"}
+                  {t("booking.step2") || "Choose Date & Available Time"}
                 </label>
               </div>
               <DatePicker
@@ -699,7 +718,7 @@ export default function Booking() {
                   3
                 </span>
                 <label className="font-display text-lg text-ink font-medium">
-                  Your Personal Details
+                  {t("booking.step3") || "Your Personal Details"}
                 </label>
               </div>
 
@@ -804,44 +823,44 @@ export default function Booking() {
 
           {/* Right Column: Live Booking Summary & Studio Guarantee (5 Cols) */}
           <div className="space-y-6 md:col-span-5">
-            <div className="rounded-3xl border border-rosegold-200 bg-white/90 p-6 shadow-sm backdrop-blur sm:p-8">
-              <h2 className="font-display text-xl font-medium text-ink border-b border-rosegold-100 pb-4">
-                Reservation Summary
+            <div className="rounded-3xl border border-rosegold-200 bg-white/90 p-6 shadow-sm backdrop-blur sm:p-8 xl:p-10">
+              <h2 className="font-display text-xl xl:text-2xl font-medium text-ink border-b border-rosegold-100 pb-4">
+                {t("booking.summaryTitle") || "Reservation Summary"}
               </h2>
 
-              <div className="mt-5 space-y-4 text-sm">
+              <div className="mt-5 space-y-4 text-sm xl:text-base">
                 <div className="flex items-start justify-between gap-2 border-b border-rosegold-100/60 pb-3">
-                  <span className="text-warmgrey">Selected Treatment:</span>
+                  <span className="text-warmgrey">{t("booking.selectedTreatment") || "Selected Treatment:"}</span>
                   <span className="font-medium text-ink text-right">
                     {activeServiceObject
                       ? getServiceName(activeServiceObject, lang)
-                      : "None Selected"}
+                      : (t("booking.noneSelected") || "None Selected")}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between border-b border-rosegold-100/60 pb-3">
-                  <span className="text-warmgrey">Duration:</span>
+                  <span className="text-warmgrey">{t("booking.duration") || "Duration:"}</span>
                   <span className="font-medium text-ink">
                     {activeServiceObject
-                      ? `${activeServiceObject.durationMinutes} Minutes`
+                      ? `${activeServiceObject.durationMinutes} ${t("services.minutes") || "Minutes"}`
                       : "—"}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between border-b border-rosegold-100/60 pb-3">
-                  <span className="text-warmgrey">Date & Time:</span>
+                  <span className="text-warmgrey">{t("booking.dateTime") || "Date & Time:"}</span>
                   <span className="font-medium text-wine">
                     {date && activeSlotObject
                       ? `${date.toLocaleDateString()} (${activeSlotObject.startTime})`
-                      : "Select Date & Slot"}
+                      : (t("booking.selectDateSlot") || "Select Date & Slot")}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between pt-2">
-                  <span className="font-display text-lg font-medium text-ink">
-                    Total Due at Studio:
+                  <span className="font-display text-lg xl:text-xl font-medium text-ink">
+                    {t("booking.totalDue") || "Total Due at Studio:"}
                   </span>
-                  <span className="font-display text-2xl font-bold text-wine">
+                  <span className="font-display text-2xl xl:text-3xl font-bold text-wine">
                     {activeServiceObject ? `€${activeServiceObject.price}` : "€0"}
                   </span>
                 </div>
@@ -849,23 +868,23 @@ export default function Booking() {
             </div>
 
             {/* Studio Guarantee */}
-            <div className="rounded-3xl border border-rosegold-200 bg-rosegold-50/60 p-6 space-y-3">
-              <div className="flex items-center gap-2 text-wine font-medium text-sm">
+            <div className="rounded-3xl border border-rosegold-200 bg-rosegold-50/60 p-6 xl:p-8 space-y-3">
+              <div className="flex items-center gap-2 text-wine font-medium text-sm xl:text-base">
                 <ShieldCheck size={18} />
-                <span>Sister Beauty Studio Guarantee</span>
+                <span>{t("booking.guaranteeTitle") || "Sister Beauty Studio Guarantee"}</span>
               </div>
-              <ul className="space-y-2 text-xs text-warmgrey">
+              <ul className="space-y-2 text-xs xl:text-sm text-warmgrey">
                 <li className="flex items-center gap-2">
-                  <Check size={14} className="text-emerald-700" />
-                  <span>No prepayment required — pay at your appointment.</span>
+                  <Check size={14} className="text-emerald-700 shrink-0" />
+                  <span>{t("booking.guarantee1") || "No prepayment required — pay at your appointment."}</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check size={14} className="text-emerald-700" />
-                  <span>Free cancellation up to 24 hours prior.</span>
+                  <Check size={14} className="text-emerald-700 shrink-0" />
+                  <span>{t("booking.guarantee2") || "Free cancellation up to 24 hours prior."}</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <Check size={14} className="text-emerald-700" />
-                  <span>Private studio room with hypoallergenic lashes.</span>
+                  <Check size={14} className="text-emerald-700 shrink-0" />
+                  <span>{t("booking.guarantee3") || "Private studio room with hypoallergenic lashes."}</span>
                 </li>
               </ul>
             </div>

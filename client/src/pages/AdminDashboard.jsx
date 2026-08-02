@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
+import ConfirmModal from "../components/ConfirmModal";
 import {
   Area,
   AreaChart,
@@ -27,6 +28,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Clock,
   Eye,
   EyeOff,
   FileText,
@@ -91,7 +93,7 @@ const PasswordRequirements = ({ password }) => {
 };
 
 export default function AdminDashboard() {
-  const { user, isSuperAdmin, logout } = useAuth();
+  const { user, isSuperAdmin, logout, inactivityMinutes, updateInactivityTimeout } = useAuth();
   const [bookings, setBookings] = useState([]);
   const [services, setServices] = useState([]);
   const [slots, setSlots] = useState([]);
@@ -117,6 +119,9 @@ export default function AdminDashboard() {
   const [adminList, setAdminList] = useState([]);
   const [adminStatus, setAdminStatus] = useState("");
   const [adminError, setAdminError] = useState("");
+  const [resetTargetAdmin, setResetTargetAdmin] = useState(null);
+  const [resetAdminPass, setResetAdminPass] = useState("");
+  const [resetAdminMsg, setResetAdminMsg] = useState("");
 
   const [slotDate, setSlotDate] = useState(null);
   const [newSlot, setNewSlot] = useState({ startTime: "", endTime: "" });
@@ -361,6 +366,41 @@ export default function AdminDashboard() {
       setServiceStatus(
         err.response?.data?.message || "Unable to update service.",
       );
+    }
+  };
+
+  const handleResetOtherAdmin = async (e) => {
+    e.preventDefault();
+    setResetAdminMsg("");
+    try {
+      const res = await api.put("/admin/reset-admin-password", {
+        adminId: resetTargetAdmin._id,
+        newPassword: resetAdminPass,
+      });
+      setResetAdminMsg(res.data.message || "Password reset successfully.");
+      setResetAdminPass("");
+      setTimeout(() => {
+        setResetTargetAdmin(null);
+        setResetAdminMsg("");
+      }, 2000);
+      loadAdmins();
+    } catch (err) {
+      setResetAdminMsg(err.response?.data?.message || "Failed to reset admin password.");
+    }
+  };
+
+  const [confirmDeleteAdminTarget, setConfirmDeleteAdminTarget] = useState(null);
+
+  const handleDeleteAdmin = async (adm) => {
+    if (!adm) return;
+    try {
+      const res = await api.delete(`/admin/${adm._id}`);
+      setAdminStatus(res.data.message || "Admin deleted successfully.");
+      setConfirmDeleteAdminTarget(null);
+      loadAdmins();
+    } catch (err) {
+      setAdminError(err.response?.data?.message || "Failed to delete admin.");
+      setConfirmDeleteAdminTarget(null);
     }
   };
 
@@ -698,29 +738,24 @@ export default function AdminDashboard() {
                   {services.length} active
                 </span>
               </div>
-              {confirmServiceAction && (
-                <div className="mt-4 rounded-xl border border-rosegold-200 bg-rosegold-50 p-4">
-                  <p className="text-sm text-ink">
-                    {confirmServiceAction.type === "save"
-                      ? `Save changes to this service?`
-                      : `Delete “${confirmServiceAction.service.name?.en}”?`}
-                  </p>
-                  <div className="mt-3 flex gap-3">
-                    <button
-                      onClick={handleServiceConfirmation}
-                      className="rounded-full bg-wine px-4 py-2 text-sm font-medium text-white"
-                    >
-                      Confirm
-                    </button>
-                    <button
-                      onClick={cancelServiceConfirmation}
-                      className="rounded-full border border-rosegold-200 px-4 py-2 text-sm text-warmgrey"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
+              <ConfirmModal
+                isOpen={!!confirmServiceAction}
+                onClose={cancelServiceConfirmation}
+                onConfirm={handleServiceConfirmation}
+                title={
+                  confirmServiceAction?.type === "save"
+                    ? `Save Changes to "${editingService?.nameEn || "Treatment"}"?`
+                    : `Delete Treatment "${confirmServiceAction?.service?.name?.en || confirmServiceAction?.service?.name?.it}"?`
+                }
+                description={
+                  confirmServiceAction?.type === "save"
+                    ? "Please confirm that you want to update this treatment's pricing, duration, and bilingual descriptions."
+                    : `Are you sure you want to permanently delete "${confirmServiceAction?.service?.name?.en || confirmServiceAction?.service?.name?.it}" from your studio services?`
+                }
+                confirmText={confirmServiceAction?.type === "save" ? "Save Changes" : "Delete Treatment"}
+                cancelText="Cancel"
+                type={confirmServiceAction?.type === "save" ? "info" : "danger"}
+              />
 
               <div className="mt-5 space-y-3">
                 {services.map((service) => (
@@ -956,29 +991,24 @@ export default function AdminDashboard() {
                   {slots.length} total
                 </span>
               </div>
-              {confirmSlotAction && (
-                <div className="mt-4 rounded-xl border border-rosegold-200 bg-rosegold-50 p-4">
-                  <p className="text-sm text-ink">
-                    {confirmSlotAction.type === "save"
-                      ? "Save changes to this slot?"
-                      : `Delete this slot on ${confirmSlotAction.slot.date?.split("T")[0]}?`}
-                  </p>
-                  <div className="mt-3 flex gap-3">
-                    <button
-                      onClick={handleSlotConfirmation}
-                      className="rounded-full bg-wine px-4 py-2 text-sm font-medium text-white"
-                    >
-                      Confirm
-                    </button>
-                    <button
-                      onClick={cancelSlotConfirmation}
-                      className="rounded-full border border-rosegold-200 px-4 py-2 text-sm text-warmgrey"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
+              <ConfirmModal
+                isOpen={!!confirmSlotAction}
+                onClose={cancelSlotConfirmation}
+                onConfirm={handleSlotConfirmation}
+                title={
+                  confirmSlotAction?.type === "save"
+                    ? "Save Slot Changes?"
+                    : `Delete Time Slot (${confirmSlotAction?.slot?.startTime} - ${confirmSlotAction?.slot?.endTime})?`
+                }
+                description={
+                  confirmSlotAction?.type === "save"
+                    ? "Please confirm that you want to save updates to this appointment slot."
+                    : `Are you sure you want to remove the time slot on ${confirmSlotAction?.slot?.date ? new Date(confirmSlotAction.slot.date).toLocaleDateString() : ""} (${confirmSlotAction?.slot?.startTime} - ${confirmSlotAction?.slot?.endTime})?`
+                }
+                confirmText={confirmSlotAction?.type === "save" ? "Save Slot" : "Delete Slot"}
+                cancelText="Cancel"
+                type={confirmSlotAction?.type === "save" ? "info" : "danger"}
+              />
 
               <div className="mt-5 space-y-3">
                 {slots.map((slot) => (
@@ -1748,6 +1778,38 @@ export default function AdminDashboard() {
                       </button>
                     </form>
                   </div>
+
+                  {/* Inactivity Auto-Logout Timeout Card */}
+                  <div className="rounded-xl border border-rosegold-100 bg-white/90 p-6 shadow-xs space-y-4">
+                    <div className="flex items-center gap-2 border-b border-rosegold-100 pb-3">
+                      <Clock size={18} className="text-wine" />
+                      <h3 className="font-display text-lg text-ink">Inactivity Auto-Logout Timer</h3>
+                    </div>
+                    <p className="text-xs text-warmgrey">
+                      For security, your admin session will automatically expire and log out if no mouse or keyboard activity is detected. Select your preferred timeout duration:
+                    </p>
+                    <div className="flex flex-wrap gap-3 pt-1">
+                      {[
+                        { label: "5 Minutes", value: 5 },
+                        { label: "15 Minutes (Recommended)", value: 15 },
+                        { label: "30 Minutes", value: 30 },
+                        { label: "60 Minutes", value: 60 },
+                      ].map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => updateInactivityTimeout(option.value)}
+                          className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+                            inactivityMinutes === option.value
+                              ? "bg-wine text-white shadow-xs"
+                              : "bg-rosegold-50 text-ink border border-rosegold-200 hover:border-wine"
+                          }`}
+                        >
+                          {option.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               )}
 
@@ -1906,8 +1968,8 @@ export default function AdminDashboard() {
               <div className="mt-4 space-y-3">
                 {adminList.map((adm) => (
                   <div
-                    key={adm.username}
-                    className="flex items-center justify-between rounded-xl border border-rosegold-100 bg-white/80 p-4"
+                    key={adm._id || adm.username}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-rosegold-100 bg-white/80 p-4"
                   >
                     <div>
                       <p className="font-medium text-ink flex items-center gap-2">
@@ -1922,9 +1984,100 @@ export default function AdminDashboard() {
                         Created {adm.createdAt ? new Date(adm.createdAt).toLocaleDateString() : "Initial Setup"}
                       </p>
                     </div>
+
+                    {!adm.isSuperAdmin && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResetTargetAdmin(adm);
+                            setResetAdminPass("");
+                            setResetAdminMsg("");
+                          }}
+                          className="rounded-full border border-rosegold-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-wine transition hover:bg-wine hover:text-white shadow-xs"
+                        >
+                          Reset Password
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteAdminTarget(adm)}
+                          className="rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
+
+              {/* Reset Admin Password Modal */}
+              {resetTargetAdmin && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
+                  <div className="w-full max-w-md rounded-3xl border border-rosegold-200 bg-white p-6 shadow-2xl space-y-4">
+                    <div className="flex items-center justify-between border-b border-rosegold-100 pb-3">
+                      <h3 className="font-display font-medium text-lg text-ink">
+                        Reset Password for "{resetTargetAdmin.username}"
+                      </h3>
+                      <button
+                        onClick={() => setResetTargetAdmin(null)}
+                        className="rounded-full p-1 text-warmgrey hover:text-wine"
+                      >
+                        <X size={18} />
+                      </button>
+                    </div>
+
+                    <form onSubmit={handleResetOtherAdmin} className="space-y-4">
+                      <div>
+                        <label className={labelClass}>New Password</label>
+                        <input
+                          type="password"
+                          value={resetAdminPass}
+                          onChange={(e) => setResetAdminPass(e.target.value)}
+                          className={inputClass}
+                          placeholder="Enter strong new password"
+                          required
+                        />
+                        <PasswordRequirements password={resetAdminPass} />
+                      </div>
+
+                      {resetAdminMsg && (
+                        <div className="rounded-xl border border-rosegold-200 bg-rosegold-50 p-3 text-xs text-ink font-medium">
+                          {resetAdminMsg}
+                        </div>
+                      )}
+
+                      <div className="flex justify-end gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setResetTargetAdmin(null)}
+                          className="rounded-full border border-rosegold-200 px-4 py-2 text-xs font-semibold text-warmgrey hover:bg-rosegold-50"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="rounded-full bg-wine px-5 py-2 text-xs font-semibold uppercase tracking-wider text-white shadow-sm hover:bg-ink"
+                        >
+                          Save Password
+                        </button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+              )}
+
+              {/* Confirm Delete Admin Modal */}
+              <ConfirmModal
+                isOpen={!!confirmDeleteAdminTarget}
+                onClose={() => setConfirmDeleteAdminTarget(null)}
+                onConfirm={() => handleDeleteAdmin(confirmDeleteAdminTarget)}
+                title={`Delete Admin "${confirmDeleteAdminTarget?.username}"?`}
+                description={`Are you sure you want to permanently delete the admin account for "${confirmDeleteAdminTarget?.username}"? This user will immediately lose all administrative studio access.`}
+                confirmText="Delete Admin Account"
+                cancelText="Keep Account"
+                type="danger"
+              />
             </div>
           </motion.div>
         );
@@ -2008,14 +2161,14 @@ export default function AdminDashboard() {
   };
 
   return (
-    <section className="min-h-screen bg-rosegold-50/60 px-4 py-4 sm:px-6 md:px-10">
+    <section className="min-h-screen bg-rosegold-50/60 px-4 py-6 sm:px-6 md:px-8 lg:px-10 xl:px-12 2xl:px-16">
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/20 backdrop-blur-sm md:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
-      <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-6 md:flex-row md:items-start">
+      <div className="mx-auto flex w-full max-w-[1920px] flex-col gap-6 md:flex-row md:items-start">
         <aside
           className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col justify-between border-r border-rosegold-200 bg-white/95 p-6 shadow-xl backdrop-blur transition duration-300 md:sticky md:top-6 md:z-10 md:h-[calc(100vh-3rem)] md:w-56 lg:w-64 md:shrink-0 md:self-start md:translate-x-0 md:rounded-2xl md:border md:border-rosegold-200 md:bg-white/80 md:shadow-sm md:backdrop-blur ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"

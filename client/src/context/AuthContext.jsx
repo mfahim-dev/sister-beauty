@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 
 const AuthContext = createContext(null);
 
@@ -22,6 +22,10 @@ const parseJwt = (token) => {
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(localStorage.getItem("adminToken") || null);
+  const [inactivityMinutes, setInactivityMinutes] = useState(() => {
+    return parseInt(localStorage.getItem("adminInactivityMinutes") || "15", 10);
+  });
+
   const [user, setUser] = useState(() => {
     const stored = localStorage.getItem("adminUser");
     if (stored) {
@@ -42,8 +46,28 @@ export function AuthProvider({ children }) {
     return null;
   });
 
+  const timerRef = useRef(null);
+
+  const logout = useCallback((reason) => {
+    localStorage.removeItem("adminToken");
+    localStorage.removeItem("adminUser");
+    setToken(null);
+    setUser(null);
+    if (timerRef.current) clearTimeout(timerRef.current);
+
+    if (reason === "inactivity") {
+      sessionStorage.setItem("adminInactivityLogout", "true");
+    }
+  }, []);
+
+  const updateInactivityTimeout = (minutes) => {
+    setInactivityMinutes(minutes);
+    localStorage.setItem("adminInactivityMinutes", minutes.toString());
+  };
+
   const login = (newToken, userData) => {
     localStorage.setItem("adminToken", newToken);
+    sessionStorage.removeItem("adminInactivityLogout");
     if (userData) {
       localStorage.setItem("adminUser", JSON.stringify(userData));
       setUser(userData);
@@ -61,12 +85,36 @@ export function AuthProvider({ children }) {
     setToken(newToken);
   };
 
-  const logout = () => {
-    localStorage.removeItem("adminToken");
-    localStorage.removeItem("adminUser");
-    setToken(null);
-    setUser(null);
-  };
+  // Inactivity Auto-Logout Timer
+  useEffect(() => {
+    if (!token) {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      return;
+    }
+
+    const timeoutMs = inactivityMinutes * 60 * 1000;
+
+    const resetTimer = () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => {
+        logout("inactivity");
+      }, timeoutMs);
+    };
+
+    // Initial timer start
+    resetTimer();
+
+    // User activity listeners
+    const events = ["mousemove", "keydown", "mousedown", "scroll", "touchstart"];
+    const handleActivity = () => resetTimer();
+
+    events.forEach((evt) => window.addEventListener(evt, handleActivity));
+
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      events.forEach((evt) => window.removeEventListener(evt, handleActivity));
+    };
+  }, [token, inactivityMinutes, logout]);
 
   const decodedToken = parseJwt(token);
   const isSuperAdmin = user?.isSuperAdmin || !!decodedToken?.isSuperAdmin;
@@ -80,6 +128,8 @@ export function AuthProvider({ children }) {
         logout,
         isAuthenticated: !!token,
         isSuperAdmin,
+        inactivityMinutes,
+        updateInactivityTimeout,
       }}
     >
       {children}
