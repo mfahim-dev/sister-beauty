@@ -2,6 +2,7 @@ const Booking = require("../models/Booking");
 const Slot = require("../models/Slot");
 const Service = require("../models/Service");
 const { sendBookingConfirmationEmail } = require("../utils/mailer");
+const logAudit = require("../utils/auditLogger");
 
 // POST create a booking
 exports.createBooking = async (req, res) => {
@@ -30,6 +31,15 @@ exports.createBooking = async (req, res) => {
     const populatedBooking = await Booking.findById(booking._id)
       .populate("service")
       .populate("slot");
+
+    if (req.admin) {
+      await logAudit({
+        adminUsername: req.admin.username,
+        action: 'BOOKING_CREATED',
+        details: `Booking ${refCode} created by Admin`,
+        req
+      });
+    }
 
     res.status(201).json(populatedBooking);
   } catch (err) {
@@ -84,6 +94,16 @@ exports.updateBooking = async (req, res) => {
     const updatedBooking = await Booking.findById(req.params.id)
       .populate("service")
       .populate("slot");
+
+    if (req.admin) {
+      await logAudit({
+        adminUsername: req.admin.username,
+        action: 'BOOKING_STATUS_UPDATED',
+        details: `Updated booking ${booking.bookingReference || booking._id} status to: ${status}`,
+        req
+      });
+    }
+
     res.json(updatedBooking);
   } catch (err) {
     res

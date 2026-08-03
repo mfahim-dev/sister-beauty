@@ -8,6 +8,7 @@ const env = {
   jwtSecret: process.env.JWT_SECRET || "HelloFromMilanSisterBeauty",
   clientOrigin: process.env.CLIENT_ORIGIN || "*",
   adminRecoveryKey: process.env.ADMIN_RECOVERY_KEY || "SisterBeauty2026!RecoveryKey",
+  defaultTotpSecret: process.env.DEFAULT_TOTP_SECRET || "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP", // 20-byte Base32 secret for Studio 2FA
 };
 
 module.exports = env;

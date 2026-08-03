@@ -39,14 +39,17 @@ import {
   LogOut,
   Menu,
   Pencil,
+  QrCode,
   Settings,
   Shield,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Store,
   Trash2,
   UserCheck,
   X,
+  Copy,
 } from "lucide-react";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
@@ -113,6 +116,41 @@ export default function AdminDashboard() {
   const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [passwordStatus, setPasswordStatus] = useState("");
   const [passwordError, setPasswordError] = useState("");
+
+  // Authenticated 2FA Setup State for Logged-In Admin
+  const [show2FAQR, setShow2FAQR] = useState(false);
+  const [loading2FA, setLoading2FA] = useState(false);
+  const [twoFactorData, setTwoFactorData] = useState(null);
+  const [copied2FASecret, setCopied2FASecret] = useState(false);
+
+  const fetch2FAInfo = async () => {
+    setLoading2FA(true);
+    try {
+      const res = await api.get("/admin/2fa-info");
+      setTwoFactorData(res.data);
+      setShow2FAQR(true);
+    } catch (err) {
+      console.error("Error fetching 2FA info", err);
+    } finally {
+      setLoading2FA(false);
+    }
+  };
+
+  // Audit Logs State
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [loadingAudit, setLoadingAudit] = useState(false);
+
+  const fetchAuditLogs = async () => {
+    setLoadingAudit(true);
+    try {
+      const res = await api.get("/admin/audit-logs");
+      setAuditLogs(res.data);
+    } catch (err) {
+      console.error("Error fetching audit logs", err);
+    } finally {
+      setLoadingAudit(false);
+    }
+  };
 
   const [newAdmin, setNewAdmin] = useState({ username: "", password: "" });
   const [showAdminPass, setShowAdminPass] = useState(false);
@@ -231,13 +269,23 @@ export default function AdminDashboard() {
     }
   };
 
+  const [createdAdminKeyInfo, setCreatedAdminKeyInfo] = useState(null);
+  const [copiedAdminKey, setCopiedAdminKey] = useState(false);
+
   const handleCreateAdmin = async (e) => {
     e.preventDefault();
     setAdminStatus("");
     setAdminError("");
+    setCreatedAdminKeyInfo(null);
     try {
       const res = await api.post("/admin/register", newAdmin);
       setAdminStatus(res.data.message || "New admin created successfully.");
+      if (res.data.accessKey) {
+        setCreatedAdminKeyInfo({
+          username: res.data.username,
+          accessKey: res.data.accessKey,
+        });
+      }
       setNewAdmin({ username: "", password: "" });
       loadAdmins();
     } catch (err) {
@@ -1627,6 +1675,7 @@ export default function AdminDashboard() {
               <div className="mt-6 flex flex-wrap gap-2 border-b border-rosegold-100 pb-4">
                 {[
                   { id: "security", label: "Security & Password", icon: Shield },
+                  { id: "audit", label: "Security Audit Logs", icon: ClipboardList },
                   { id: "studio", label: "Studio Info", icon: Store },
                   { id: "preferences", label: "Preferences", icon: Globe },
                 ].map((tab) => {
@@ -1635,7 +1684,10 @@ export default function AdminDashboard() {
                   return (
                     <button
                       key={tab.id}
-                      onClick={() => setSettingsTab(tab.id)}
+                      onClick={() => {
+                        setSettingsTab(tab.id);
+                        if (tab.id === "audit") fetchAuditLogs();
+                      }}
                       className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition ${
                         isActive
                           ? "bg-wine text-white shadow-sm"
@@ -1779,6 +1831,64 @@ export default function AdminDashboard() {
                     </form>
                   </div>
 
+                  {/* Two-Factor Authenticator (2FA) Setup Card for Logged-In Admin */}
+                  <div className="rounded-xl border border-rosegold-100 bg-white/90 p-6 shadow-xs space-y-4">
+                    <div className="flex items-center justify-between border-b border-rosegold-100 pb-3">
+                      <div className="flex items-center gap-2">
+                        <Smartphone size={18} className="text-wine" />
+                        <h3 className="font-display text-lg text-ink">Two-Factor Authenticator (2FA) Setup</h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!show2FAQR) fetch2FAInfo();
+                          else setShow2FAQR(false);
+                        }}
+                        className="rounded-full bg-rosegold-50 border border-rosegold-200 px-3.5 py-1.5 text-xs font-semibold text-wine hover:bg-wine hover:text-white transition"
+                      >
+                        {loading2FA ? "Loading..." : show2FAQR ? "Hide 2FA QR Code" : "Show My 2FA Setup QR"}
+                      </button>
+                    </div>
+
+                    <p className="text-xs text-warmgrey leading-relaxed">
+                      Pair your device with any standard <strong>Authenticator App</strong> (Google Authenticator, Authy, 1Password, Bitwarden, etc.). Your 2FA secret key is private and allows you to reset your password if you ever forget it.
+                    </p>
+
+                    {show2FAQR && twoFactorData && (
+                      <div className="flex flex-col sm:flex-row items-center gap-6 rounded-2xl border border-rosegold-200 bg-rosegold-50/50 p-5 animate-in fade-in duration-200">
+                        <div className="rounded-xl border border-rosegold-200 bg-white p-2.5 shadow-xs shrink-0">
+                          <img src={twoFactorData.qrCodeDataUrl} alt="2FA Authenticator QR Code" className="h-36 w-36 object-contain" />
+                        </div>
+                        <div className="space-y-2 text-center sm:text-left">
+                          <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
+                            ✓ Ready to Scan
+                          </span>
+                          <h4 className="text-sm font-bold text-ink">Scan QR Code into your Authenticator App</h4>
+                          <p className="text-xs text-warmgrey max-w-sm leading-relaxed">
+                            Scan this QR code with your Authenticator App. If you cannot scan it, type the manual setup key below into your app.
+                          </p>
+                          <div className="pt-1 flex items-center justify-center sm:justify-start gap-2">
+                            <code className="rounded-lg bg-white px-2.5 py-1 text-xs font-mono font-bold text-wine border border-rosegold-200 tracking-wider select-all">
+                              {twoFactorData.secret}
+                            </code>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard.writeText(twoFactorData.secret);
+                                setCopied2FASecret(true);
+                                setTimeout(() => setCopied2FASecret(false), 2000);
+                              }}
+                              className="rounded-lg border border-rosegold-200 bg-white p-1.5 text-warmgrey hover:text-wine hover:bg-rosegold-50 transition"
+                              title="Copy Secret Key"
+                            >
+                              {copied2FASecret ? <CheckCircle2 size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   {/* Inactivity Auto-Logout Timeout Card */}
                   <div className="rounded-xl border border-rosegold-100 bg-white/90 p-6 shadow-xs space-y-4">
                     <div className="flex items-center gap-2 border-b border-rosegold-100 pb-3">
@@ -1813,7 +1923,79 @@ export default function AdminDashboard() {
                 </div>
               )}
 
-              {/* Group 2: Studio Profile Info */}
+              {/* Group 2: Security Audit Logs */}
+              {settingsTab === "audit" && (
+                <div className="mt-6 rounded-xl border border-rosegold-100 bg-white/90 p-6 shadow-xs space-y-4">
+                  <div className="flex items-center justify-between border-b border-rosegold-100 pb-3">
+                    <div className="flex items-center gap-2">
+                      <ClipboardList size={18} className="text-wine" />
+                      <h3 className="font-display text-lg text-ink">Security Audit Logs</h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={fetchAuditLogs}
+                      className="rounded-full bg-rosegold-50 border border-rosegold-200 px-3.5 py-1.5 text-xs font-semibold text-wine hover:bg-wine hover:text-white transition"
+                    >
+                      {loadingAudit ? "Refreshing..." : "Refresh Audit Logs"}
+                    </button>
+                  </div>
+
+                  <p className="text-xs text-warmgrey">
+                    Chronological audit record of administrative activity, logins, 2FA verifications, password resets, and studio data changes.
+                  </p>
+
+                  {loadingAudit ? (
+                    <div className="py-8 text-center text-xs text-warmgrey">Loading security audit logs...</div>
+                  ) : auditLogs.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-warmgrey">No audit logs recorded yet.</div>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-rosegold-100 bg-rosegold-50/50 text-[11px] uppercase tracking-wider text-warmgrey font-semibold">
+                            <th className="py-3 px-4">Timestamp</th>
+                            <th className="py-3 px-4">Admin</th>
+                            <th className="py-3 px-4">Action</th>
+                            <th className="py-3 px-4">Details</th>
+                            <th className="py-3 px-4">IP Address</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-rosegold-100/60">
+                          {auditLogs.map((log) => (
+                            <tr key={log._id} className="hover:bg-rosegold-50/30 transition">
+                              <td className="py-3 px-4 font-mono text-[11px] text-warmgrey whitespace-nowrap">
+                                {new Date(log.createdAt).toLocaleString()}
+                              </td>
+                              <td className="py-3 px-4 font-bold text-ink whitespace-nowrap">
+                                {log.adminUsername}
+                              </td>
+                              <td className="py-3 px-4 whitespace-nowrap">
+                                <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                  log.action.includes("FAILED")
+                                    ? "bg-rose-100 text-rose-800"
+                                    : log.action.includes("SUCCESS") || log.action.includes("VERIFIED")
+                                    ? "bg-emerald-100 text-emerald-800"
+                                    : "bg-rosegold-100 text-wine"
+                                }`}>
+                                  {log.action}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 text-warmgrey max-w-xs truncate">
+                                {log.details || "-"}
+                              </td>
+                              <td className="py-3 px-4 font-mono text-[11px] text-warmgrey whitespace-nowrap">
+                                {log.ipAddress}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Group 3: Studio Profile Info */}
               {settingsTab === "studio" && (
                 <div className="mt-6 rounded-xl border border-rosegold-100 bg-white/90 p-6 shadow-xs space-y-4">
                   <div className="flex items-center gap-2 border-b border-rosegold-100 pb-3 mb-2">
@@ -1950,6 +2132,40 @@ export default function AdminDashboard() {
                 {adminStatus && (
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">
                     {adminStatus}
+                  </div>
+                )}
+
+                {createdAdminKeyInfo && (
+                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2.5 animate-in fade-in duration-200">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
+                        <CheckCircle2 size={16} className="text-emerald-600" />
+                        <span>Assigned Entrance Key for {createdAdminKeyInfo.username}</span>
+                      </span>
+                    </div>
+                    <p className="text-xs text-emerald-900 leading-relaxed">
+                      Send this 6-digit entrance key to <strong>{createdAdminKeyInfo.username}</strong> to unlock their entrance gate:
+                    </p>
+                    <div className="flex items-center gap-3 pt-1">
+                      <code className="rounded-xl bg-white px-4 py-2 font-mono text-lg font-bold text-wine border border-emerald-300 tracking-widest select-all shadow-2xs">
+                        {createdAdminKeyInfo.accessKey}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(createdAdminKeyInfo.accessKey);
+                          setCopiedAdminKey(true);
+                          setTimeout(() => setCopiedAdminKey(false), 2000);
+                        }}
+                        className="rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition flex items-center gap-1.5 shadow-2xs"
+                      >
+                        {copiedAdminKey ? <CheckCircle2 size={14} className="text-emerald-600" /> : <Copy size={14} />}
+                        <span>{copiedAdminKey ? "Copied!" : "Copy Key"}</span>
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-emerald-700 italic pt-1">
+                      * The new admin will also be forced to create their own secret password when logging in for the first time.
+                    </p>
                   </div>
                 )}
 

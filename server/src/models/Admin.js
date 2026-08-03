@@ -4,7 +4,11 @@ const bcrypt = require('bcryptjs');
 const adminSchema = new mongoose.Schema({
   username: { type: String, required: true, unique: true, trim: true },
   password: { type: String, required: true }, // stored hashed
-  isSuperAdmin: { type: Boolean, default: false }
+  isSuperAdmin: { type: Boolean, default: false },
+  twoFactorSecret: { type: String, default: "" },
+  twoFactorEnabled: { type: Boolean, default: false },
+  accessKey: { type: String, default: "" }, // Unique 6-digit entrance key
+  mustChangePassword: { type: Boolean, default: false } // Force password change on first login
 }, { timestamps: true });
 
 // Helper method to validate strong password criteria:
