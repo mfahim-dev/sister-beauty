@@ -1,12 +1,13 @@
 const app = require("./app");
-const { port } = require("./config/env");
+const env = require("./config/env");
 const connectDb = require("./config/db");
 
 async function bootstrap() {
+  env.validate();
   await connectDb();
 
-  app.listen(port, () => {
-    console.log(`Sister Beauty API listening on port ${port}`);
+  app.listen(env.port, () => {
+    console.log(`Sister Beauty API listening on port ${env.port}`);
   });
 }
 

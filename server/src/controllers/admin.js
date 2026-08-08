@@ -1,6 +1,6 @@
 const { verify, generateURI, generateSecret } = require('otplib');
 const QRCode = require('qrcode');
-const { jwtSecret, adminRecoveryKey, defaultTotpSecret } = require('../config/env');
+const { jwtSecret, adminBootstrapKey } = require('../config/env');
 const Admin = require('../models/Admin');
 const AuditLog = require('../models/AuditLog');
 const logAudit = require('../utils/auditLogger');
@@ -9,13 +9,17 @@ const jwt = require('jsonwebtoken');
 // POST register a new admin (First admin created becomes Root Super Admin; subsequent admins can ONLY be added by Root Admin)
 exports.registerAdmin = async (req, res) => {
   try {
-    const { username, password } = req.body;
+    const { username, password, bootstrapKey } = req.body;
 
     if (!username || !password) {
       return res.status(400).json({ message: 'Username and password are required.' });
     }
 
     const adminCount = await Admin.countDocuments();
+
+    if (adminCount === 0 && (!adminBootstrapKey || bootstrapKey !== adminBootstrapKey)) {
+      return res.status(403).json({ message: 'A valid bootstrap key is required to create the root admin.' });
+    }
 
     // If an admin already exists, restrict creation to Super Admin / Root User only
     if (adminCount > 0) {
@@ -38,9 +42,6 @@ exports.registerAdmin = async (req, res) => {
     // First registered admin becomes the Root Super Admin
     const isSuperAdmin = adminCount === 0;
 
-    // Generate unique 6-digit entrance access key
-    const generatedAccessKey = Math.floor(100000 + Math.random() * 900000).toString();
-
     // Non-root admins created by Super Admin MUST change their password on first login
     const mustChangePassword = !isSuperAdmin;
 
@@ -48,7 +49,6 @@ exports.registerAdmin = async (req, res) => {
       username: username.trim(),
       password,
       isSuperAdmin,
-      accessKey: generatedAccessKey,
       mustChangePassword,
     });
 
@@ -57,7 +57,7 @@ exports.registerAdmin = async (req, res) => {
     await logAudit({
       adminUsername: req.admin ? req.admin.username : admin.username,
       action: 'ADMIN_CREATED',
-      details: `Created admin "${admin.username}" with 6-digit entrance key: ${generatedAccessKey}`,
+      details: `Created admin "${admin.username}"`,
       req
     });
 
@@ -65,35 +65,10 @@ exports.registerAdmin = async (req, res) => {
       message: isSuperAdmin ? 'Root Super Admin created successfully.' : 'New Admin created successfully.',
       username: admin.username,
       isSuperAdmin: admin.isSuperAdmin,
-      accessKey: generatedAccessKey,
       mustChangePassword: admin.mustChangePassword,
     });
   } catch (err) {
     res.status(400).json({ message: 'Error creating admin', error: err.message });
-  }
-};
-
-// POST verify 6-digit entrance gate key
-exports.verifyGateKey = async (req, res) => {
-  try {
-    const { key } = req.body;
-    if (!key) {
-      return res.status(400).json({ valid: false, message: 'Entrance key is required.' });
-    }
-
-    const cleanKey = String(key).trim();
-    if (cleanKey === 'studio-secret' || cleanKey === 'admin') {
-      return res.json({ valid: true, message: 'Gate unlocked using Master Key.' });
-    }
-
-    const admin = await Admin.findOne({ accessKey: cleanKey });
-    if (admin) {
-      return res.json({ valid: true, username: admin.username, message: `Gate unlocked for admin ${admin.username}.` });
-    }
-
-    res.status(401).json({ valid: false, message: 'Invalid 6-digit entrance key.' });
-  } catch (err) {
-    res.status(500).json({ valid: false, message: 'Error verifying entrance key', error: err.message });
   }
 };
 
@@ -117,14 +92,8 @@ exports.login = async (req, res) => {
       return res.status(401).json({ message: 'Invalid username or password.' });
     }
 
-    // Ensure admin has a 6-digit entrance key
-    if (!admin.accessKey) {
-      admin.accessKey = Math.floor(100000 + Math.random() * 900000).toString();
-      await admin.save();
-    }
-
     const token = jwt.sign(
-      { id: admin._id, username: admin.username, isSuperAdmin: admin.isSuperAdmin },
+      { id: admin._id, username: admin.username, isSuperAdmin: admin.isSuperAdmin, purpose: 'admin-auth' },
       jwtSecret,
       { expiresIn: '7d' }
     );
@@ -136,7 +105,6 @@ exports.login = async (req, res) => {
       username: admin.username,
       isSuperAdmin: admin.isSuperAdmin,
       mustChangePassword: Boolean(admin.mustChangePassword),
-      accessKey: admin.accessKey,
     });
   } catch (err) {
     res.status(500).json({ message: 'Error logging in', error: err.message });
@@ -247,7 +215,10 @@ exports.verifyAuthenticatorCode = async (req, res) => {
     }
 
     const cleanCode = String(authenticatorCode).replace(/\s+/g, '');
-    const secretToUse = admin.twoFactorSecret || defaultTotpSecret;
+    if (!admin.twoFactorEnabled || !admin.twoFactorSecret) {
+      return res.status(400).json({ message: 'Two-factor recovery is not configured for this account.' });
+    }
+    const secretToUse = admin.twoFactorSecret;
 
     let isAuthorized = false;
     try {
@@ -310,7 +281,10 @@ exports.resetPasswordWithRecoveryKey = async (req, res) => {
     // 2. Direct 6-digit TOTP verification fallback
     if (!isAuthorized && authenticatorCode) {
       const cleanCode = String(authenticatorCode).replace(/\s+/g, '');
-      const secretToUse = admin.twoFactorSecret || defaultTotpSecret;
+      if (!admin.twoFactorEnabled || !admin.twoFactorSecret) {
+        return res.status(400).json({ message: 'Two-factor recovery is not configured for this account.' });
+      }
+      const secretToUse = admin.twoFactorSecret;
       try {
         const verifyRes = await verify({ token: cleanCode, secret: secretToUse, window: 2 });
         isAuthorized = Boolean(verifyRes && (verifyRes === true || verifyRes.valid === true));
@@ -346,7 +320,11 @@ exports.get2FAInfo = async (req, res) => {
     const admin = await Admin.findById(req.admin.id);
     if (!admin) return res.status(404).json({ message: 'Admin account not found.' });
 
-    const secret = admin.twoFactorSecret || defaultTotpSecret;
+    if (!admin.twoFactorSecret) {
+      admin.twoFactorSecret = generateSecret();
+      await admin.save();
+    }
+    const secret = admin.twoFactorSecret;
     const otpauth = generateURI({ secret, label: admin.username, issuer: 'SisterBeautyStudio' });
     const qrCodeDataUrl = await QRCode.toDataURL(otpauth);
 
@@ -360,30 +338,27 @@ exports.get2FAInfo = async (req, res) => {
   }
 };
 
-// POST fetch QR Code Data URI & Secret Key for user setup/pairing (Forgot Password modal)
-exports.getAuthenticatorQR = async (req, res) => {
+// POST confirm authenticator pairing with a current code
+exports.enableTwoFactor = async (req, res) => {
   try {
-    const { username } = req.body;
-    if (!username || !username.trim()) {
-      return res.status(400).json({ message: 'Admin username is required.' });
+    const admin = await Admin.findById(req.admin.id);
+    if (!admin || !admin.twoFactorSecret) {
+      return res.status(400).json({ message: 'Open the 2FA setup QR before enabling two-factor recovery.' });
     }
-
-    const admin = await Admin.findOne({ username: username.trim() });
-    if (!admin) {
-      return res.status(404).json({ message: 'Admin username not found.' });
+    const code = String(req.body.authenticatorCode || '').replace(/\s+/g, '');
+    if (!/^\d{6}$/.test(code)) {
+      return res.status(400).json({ message: 'Enter the six-digit code from your authenticator app.' });
     }
+    const result = await verify({ token: code, secret: admin.twoFactorSecret, window: 1 });
+    const valid = Boolean(result && (result === true || result.valid === true));
+    if (!valid) return res.status(400).json({ message: 'The authenticator code is invalid.' });
 
-    const secret = admin.twoFactorSecret || defaultTotpSecret;
-    const otpauth = generateURI({ secret, label: admin.username, issuer: 'SisterBeautyStudio' });
-    const qrCodeDataUrl = await QRCode.toDataURL(otpauth);
-
-    res.json({
-      username: admin.username,
-      secret,
-      qrCodeDataUrl,
-    });
+    admin.twoFactorEnabled = true;
+    await admin.save();
+    await logAudit({ adminUsername: admin.username, action: '2FA_VERIFIED', details: 'Enabled authenticator recovery', req });
+    return res.json({ message: 'Authenticator recovery enabled successfully.', twoFactorEnabled: true });
   } catch (err) {
-    res.status(500).json({ message: 'Error generating 2FA QR code', error: err.message });
+    return res.status(500).json({ message: 'Error enabling two-factor recovery', error: err.message });
   }
 };
 

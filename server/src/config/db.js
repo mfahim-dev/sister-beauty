@@ -1,23 +1,20 @@
 const mongoose = require("mongoose");
-const { mongoUri } = require("./env");
+const { mongoUri, mongoDatabase } = require("./env");
 
 async function connectDb() {
   if (!mongoUri) {
-    console.warn(
-      "MONGODB_URI is not set. Skipping database connection for scaffolding mode.",
-    );
-    return null;
+    throw new Error("MONGODB_URI is required.");
   }
 
   try {
     await mongoose.connect(mongoUri, {
+      dbName: mongoDatabase,
       serverSelectionTimeoutMS: 5000,
     });
     console.log("Connected to MongoDB successfully");
     return mongoose.connection;
   } catch (err) {
-    console.error("MongoDB connection error:", err.message);
-    return null;
+    throw new Error(`MongoDB connection failed: ${err.message}`);
   }
 }
 

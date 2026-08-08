@@ -10,6 +10,9 @@ function auth(req, res, next) {
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, jwtSecret);
+    if (decoded.purpose !== 'admin-auth' || !decoded.id || !decoded.username) {
+      return res.status(401).json({ message: 'This token is not valid for admin access.' });
+    }
     req.admin = decoded;
     next();
   } catch (err) {

@@ -2,7 +2,8 @@ const mongoose = require("mongoose");
 
 const bookingSchema = new mongoose.Schema(
   {
-    bookingReference: { type: String },
+    // Optional only for legacy records; every new booking receives a unique reference.
+    bookingReference: { type: String, unique: true, sparse: true },
     customerName: { type: String, required: true },
     customerEmail: { type: String, required: true },
     customerPhone: { type: String, required: true },
@@ -18,6 +19,8 @@ const bookingSchema = new mongoose.Schema(
       default: "pending",
     },
     notes: { type: String },
+    // Optional for legacy bookings created before email verification was introduced.
+    customerEmailVerifiedAt: { type: Date },
   },
   { timestamps: true },
 );

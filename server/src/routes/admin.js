@@ -13,8 +13,8 @@ const {
   get2FAInfo,
   verifyAuthenticatorCode,
   getAuditLogs,
-  verifyGateKey,
   firstTimePasswordChange,
+  enableTwoFactor,
 } = require('../controllers/admin');
 
 // Optional auth helper for register: decodes JWT token if present
@@ -28,10 +28,10 @@ const optionalAuth = (req, res, next) => {
 
 router.post('/register', optionalAuth, registerAdmin);
 router.post('/login', loginLimiter, login);
-router.post('/verify-gate-key', verifyGateKey);
 router.post('/verify-totp', loginLimiter, verifyAuthenticatorCode);
 router.post('/reset-password', resetLimiter, resetPasswordWithRecoveryKey);
 router.get('/2fa-info', auth, get2FAInfo);
+router.post('/2fa-enable', auth, enableTwoFactor);
 router.get('/audit-logs', auth, getAuditLogs);
 router.put('/first-time-password', auth, firstTimePasswordChange);
 router.put('/change-password', auth, changePassword);

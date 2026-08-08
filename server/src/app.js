@@ -7,21 +7,25 @@ const slotsRoutes = require("./routes/slots");
 const bookingsRoutes = require("./routes/bookings");
 const adminRoutes = require("./routes/admin");
 const analyticsRoutes = require("./routes/analytics");
+const { clientOrigins } = require("./config/env");
 
 const app = express();
+app.disable("x-powered-by");
 
-// Dynamically reflect requesting origin (Vercel, Localhost, Mobile, Custom Domains)
 app.use(
   cors({
-    origin: true,
+    origin(origin, callback) {
+      if (!origin || clientOrigins.includes(origin)) return callback(null, true);
+      return callback(new Error("Origin is not allowed by CORS."));
+    },
     credentials: true,
   })
 );
 
-app.use(express.json());
+app.use(express.json({ limit: "20kb" }));
 
 app.get(["/api/health", "/health"], (req, res) => {
-  res.json({ status: "ok", message: "Sister Beauty API scaffold is running." });
+  res.json({ status: "ok", message: "Sister Beauty API is running." });
 });
 
 // Route mounts under both /api/... and /... for failsafe compatibility

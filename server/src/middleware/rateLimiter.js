@@ -22,7 +22,16 @@ const resetLimiter = rateLimit({
   },
 });
 
+const emailVerificationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many verification requests. Please try again in 15 minutes.' },
+});
+
 module.exports = {
   loginLimiter,
   resetLimiter,
+  emailVerificationLimiter,
 };
