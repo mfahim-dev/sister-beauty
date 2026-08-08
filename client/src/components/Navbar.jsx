@@ -39,26 +39,28 @@ export default function Navbar() {
     <button
       type="button"
       onClick={toggleLanguage}
-      className="relative flex h-7 w-14 xl:h-8 xl:w-16 items-center rounded-full border border-rosegold-200 bg-white/90 px-0.5 shadow-2xs transition hover:border-wine shrink-0"
+      className="relative grid h-8 w-16 shrink-0 grid-cols-2 items-center overflow-hidden rounded-full border border-rosegold-200 bg-white/90 p-[3px] shadow-2xs transition hover:border-wine"
       aria-label="Toggle language"
     >
       <motion.div
         layout
         transition={{ type: "spring", stiffness: 500, damping: 30 }}
-        className="absolute h-5 w-5 xl:h-6 xl:w-6 rounded-full bg-wine shadow-xs"
-        style={{ left: i18n.language === "en" ? "3px" : "calc(100% - 27px)" }}
+        className="absolute inset-y-[3px] w-[calc(50%_-_3px)] rounded-full bg-wine shadow-xs"
+        style={{ left: i18n.language === "en" ? "3px" : "50%" }}
       />
-      <span className="relative z-10 flex w-full justify-between px-1 text-[10px] xl:text-xs font-bold tracking-wide">
-        <span
-          className={i18n.language === "en" ? "text-white" : "text-warmgrey"}
-        >
-          EN
-        </span>
-        <span
-          className={i18n.language === "it" ? "text-white" : "text-warmgrey"}
-        >
-          IT
-        </span>
+      <span
+        className={`relative z-10 flex h-full items-center justify-center text-[11px] font-bold leading-none tracking-normal ${
+          i18n.language === "en" ? "text-white" : "text-warmgrey"
+        }`}
+      >
+        EN
+      </span>
+      <span
+        className={`relative z-10 flex h-full items-center justify-center text-[11px] font-bold leading-none tracking-normal ${
+          i18n.language === "it" ? "text-white" : "text-warmgrey"
+        }`}
+      >
+        IT
       </span>
     </button>
   );

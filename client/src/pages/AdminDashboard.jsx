@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { motion } from "framer-motion";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
@@ -167,6 +168,15 @@ export default function AdminDashboard() {
   const [resetTargetAdmin, setResetTargetAdmin] = useState(null);
   const [resetAdminPass, setResetAdminPass] = useState("");
   const [resetAdminMsg, setResetAdminMsg] = useState("");
+
+  useEffect(() => {
+    if (!resetTargetAdmin) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [resetTargetAdmin]);
 
   const [slotDate, setSlotDate] = useState(null);
   const [newSlot, setNewSlot] = useState({ startTime: "", endTime: "" });
@@ -1829,11 +1839,11 @@ export default function AdminDashboard() {
                   </div>
 
                   {/* Two-Factor Authenticator (2FA) Setup Card for Logged-In Admin */}
-                  <div className="rounded-xl border border-rosegold-100 bg-white/90 p-6 shadow-xs space-y-4">
-                    <div className="flex items-center justify-between border-b border-rosegold-100 pb-3">
-                      <div className="flex items-center gap-2">
+                  <div className="overflow-hidden rounded-xl border border-rosegold-100 bg-white/90 p-4 shadow-xs space-y-4 sm:p-6">
+                    <div className="flex flex-col items-stretch gap-3 border-b border-rosegold-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex min-w-0 items-center gap-2">
                         <Smartphone size={18} className="text-wine" />
-                        <h3 className="font-display text-lg text-ink">Two-Factor Authenticator (2FA) Setup</h3>
+                        <h3 className="font-display text-lg leading-snug text-ink">Two-Factor Authenticator (2FA) Setup</h3>
                       </div>
                       <button
                         type="button"
@@ -1841,7 +1851,7 @@ export default function AdminDashboard() {
                           if (!show2FAQR) fetch2FAInfo();
                           else setShow2FAQR(false);
                         }}
-                        className="rounded-full bg-rosegold-50 border border-rosegold-200 px-3.5 py-1.5 text-xs font-semibold text-wine hover:bg-wine hover:text-white transition"
+                        className="w-full rounded-full border border-rosegold-200 bg-rosegold-50 px-3.5 py-2 text-xs font-semibold text-wine transition hover:bg-wine hover:text-white sm:w-auto sm:py-1.5"
                       >
                         {loading2FA ? "Loading..." : show2FAQR ? "Hide 2FA QR Code" : "Show My 2FA Setup QR"}
                       </button>
@@ -1852,20 +1862,20 @@ export default function AdminDashboard() {
                     </p>
 
                     {show2FAQR && twoFactorData && (
-                      <div className="flex flex-col sm:flex-row items-center gap-6 rounded-2xl border border-rosegold-200 bg-rosegold-50/50 p-5 animate-in fade-in duration-200">
-                        <div className="rounded-xl border border-rosegold-200 bg-white p-2.5 shadow-xs shrink-0">
-                          <img src={twoFactorData.qrCodeDataUrl} alt="2FA Authenticator QR Code" className="h-36 w-36 object-contain" />
+                      <div className="flex w-full min-w-0 animate-in flex-col items-stretch gap-5 overflow-hidden rounded-2xl border border-rosegold-200 bg-rosegold-50/50 p-4 fade-in duration-200 sm:flex-row sm:items-start sm:gap-6 sm:p-5">
+                        <div className="mx-auto w-full max-w-44 shrink-0 rounded-xl border border-rosegold-200 bg-white p-2.5 shadow-xs sm:mx-0 sm:w-auto">
+                          <img src={twoFactorData.qrCodeDataUrl} alt="2FA Authenticator QR Code" className="aspect-square h-auto w-full object-contain sm:h-36 sm:w-36" />
                         </div>
-                        <div className="space-y-2 text-center sm:text-left">
+                        <div className="min-w-0 w-full space-y-2 text-center sm:text-left">
                           <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
                             ✓ Ready to Scan
                           </span>
-                          <h4 className="text-sm font-bold text-ink">Scan QR Code into your Authenticator App</h4>
-                          <p className="text-xs text-warmgrey max-w-sm leading-relaxed">
+                          <h4 className="break-words text-sm font-bold leading-snug text-ink">Scan QR Code into your Authenticator App</h4>
+                          <p className="mx-auto max-w-sm break-words text-xs leading-relaxed text-warmgrey sm:mx-0">
                             Scan this QR code with your Authenticator App. If you cannot scan it, type the manual setup key below into your app.
                           </p>
-                          <div className="pt-1 flex items-center justify-center sm:justify-start gap-2">
-                            <code className="rounded-lg bg-white px-2.5 py-1 text-xs font-mono font-bold text-wine border border-rosegold-200 tracking-wider select-all">
+                          <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-stretch gap-2 pt-1">
+                            <code className="min-w-0 break-all whitespace-normal rounded-lg border border-rosegold-200 bg-white px-2.5 py-2 text-left font-mono text-[11px] font-bold leading-relaxed tracking-normal text-wine select-all sm:text-xs sm:tracking-wider">
                               {twoFactorData.secret}
                             </code>
                             <button
@@ -1875,20 +1885,20 @@ export default function AdminDashboard() {
                                 setCopied2FASecret(true);
                                 setTimeout(() => setCopied2FASecret(false), 2000);
                               }}
-                              className="rounded-lg border border-rosegold-200 bg-white p-1.5 text-warmgrey hover:text-wine hover:bg-rosegold-50 transition"
+                              className="flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-rosegold-200 bg-white p-2 text-warmgrey transition hover:bg-rosegold-50 hover:text-wine"
                               title="Copy Secret Key"
                             >
                               {copied2FASecret ? <CheckCircle2 size={14} className="text-emerald-600" /> : <Copy size={14} />}
                             </button>
                           </div>
                           {!twoFactorData.twoFactorEnabled && (
-                            <div className="flex flex-col gap-2 pt-2 sm:flex-row">
+                            <div className="flex w-full flex-col gap-2 pt-2 sm:flex-row">
                               <input
                                 value={twoFactorCode}
                                 onChange={(event) => setTwoFactorCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
                                 inputMode="numeric"
                                 placeholder="6-digit code"
-                                className="rounded-xl border border-rosegold-200 bg-white px-3 py-2 text-sm"
+                                className="min-w-0 flex-1 rounded-xl border border-rosegold-200 bg-white px-3 py-2 text-sm"
                               />
                               <button
                                 type="button"
@@ -2213,11 +2223,17 @@ export default function AdminDashboard() {
               </div>
 
               {/* Reset Admin Password Modal */}
-              {resetTargetAdmin && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-                  <div className="w-full max-w-md rounded-3xl border border-rosegold-200 bg-white p-6 shadow-2xl space-y-4">
+              {resetTargetAdmin && createPortal(
+                <div
+                  className="fixed inset-0 z-[110] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/60 p-3 backdrop-blur-xs sm:p-4"
+                  onClick={() => setResetTargetAdmin(null)}
+                >
+                  <div
+                    className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-3xl border border-rosegold-200 bg-white p-5 shadow-2xl space-y-4 sm:max-h-[calc(100dvh-2rem)] sm:p-6"
+                    onClick={(event) => event.stopPropagation()}
+                  >
                     <div className="flex items-center justify-between border-b border-rosegold-100 pb-3">
-                      <h3 className="font-display font-medium text-lg text-ink">
+                      <h3 className="min-w-0 pr-3 font-display text-lg font-medium leading-snug text-ink">
                         Reset Password for "{resetTargetAdmin.username}"
                       </h3>
                       <button
@@ -2248,24 +2264,25 @@ export default function AdminDashboard() {
                         </div>
                       )}
 
-                      <div className="flex justify-end gap-2 pt-2">
+                      <div className="grid grid-cols-1 gap-2.5 pt-1 sm:flex sm:justify-end sm:gap-2 sm:pt-2">
                         <button
                           type="button"
                           onClick={() => setResetTargetAdmin(null)}
-                          className="rounded-full border border-rosegold-200 px-4 py-2 text-xs font-semibold text-warmgrey hover:bg-rosegold-50"
+                          className="order-2 min-h-[46px] w-full rounded-full border border-rosegold-200 px-4 py-2 text-xs font-semibold text-warmgrey hover:bg-rosegold-50 sm:order-1 sm:min-h-0 sm:w-auto"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
-                          className="rounded-full bg-wine px-5 py-2 text-xs font-semibold uppercase tracking-wider text-white shadow-sm hover:bg-ink"
+                          className="order-1 min-h-[46px] w-full rounded-full bg-wine px-5 py-2 text-xs font-semibold uppercase tracking-wider text-white shadow-sm hover:bg-ink sm:order-2 sm:min-h-0 sm:w-auto"
                         >
                           Save Password
                         </button>
                       </div>
                     </form>
                   </div>
-                </div>
+                </div>,
+                document.body,
               )}
 
               {/* Confirm Delete Admin Modal */}
