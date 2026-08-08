@@ -4,6 +4,7 @@ import { Eye, EyeOff, Lock, User, Sparkles, ShieldCheck, CheckCircle2, AlertCirc
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import { siteConfig } from "../config/siteConfig";
+import { getPasswordStrengthError } from "../utils/password";
 
 export default function AdminLogin() {
   const [username, setUsername] = useState("");
@@ -85,6 +86,11 @@ export default function AdminLogin() {
       setFirstTimeError("Passwords do not match.");
       return;
     }
+    const strengthError = getPasswordStrengthError(firstTimeNewPassword);
+    if (strengthError) {
+      setFirstTimeError(strengthError);
+      return;
+    }
 
     setFirstTimeLoading(true);
     try {
@@ -151,6 +157,11 @@ export default function AdminLogin() {
 
     if (newPassword !== confirmPassword) {
       setResetStatus({ type: "error", message: "New passwords do not match." });
+      return;
+    }
+    const strengthError = getPasswordStrengthError(newPassword);
+    if (strengthError) {
+      setResetStatus({ type: "error", message: strengthError });
       return;
     }
 

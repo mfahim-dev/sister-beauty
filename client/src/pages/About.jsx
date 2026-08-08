@@ -142,7 +142,7 @@ export default function About() {
           >
             <div className="relative overflow-hidden rounded-3xl border border-rosegold-200 bg-white shadow-xl">
               <img
-                src="/images/hero/studio-sanctuary.png"
+                src="/images/hero/studio-sanctuary.webp"
                 alt="Sister Beauty Studio Sanctuary Rome"
                 className="h-[280px] sm:h-[380px] lg:h-[460px] xl:h-[520px] 2xl:h-[580px] w-full object-cover transition-transform duration-700 hover:scale-105"
               />

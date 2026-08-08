@@ -20,6 +20,7 @@ import api from "../api/axios";
 import ReceiptModal from "../components/ReceiptModal";
 import ConfirmModal from "../components/ConfirmModal";
 import { siteConfig } from "../config/siteConfig";
+import { buildGoogleCalendarUrl } from "../utils/calendar";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -71,25 +72,7 @@ export default function Booking() {
   const [confirmCancelBooking, setConfirmCancelBooking] = useState(null);
 
   const generateGoogleCalendarUrl = (b) => {
-    if (!b) return "#";
-    try {
-      let sName = "Beauty Treatment";
-      if (b.service) {
-        if (typeof b.service === "object") {
-          sName = typeof b.service.name === "string" ? b.service.name : (b.service.name?.en || b.service.name?.it || "Beauty Treatment");
-        } else if (typeof b.service === "string") {
-          sName = b.service;
-        }
-      }
-      const title = encodeURIComponent(`${siteConfig.brandName} — ${sName}`);
-      const ref = b.bookingReference || b._id || "";
-      const name = b.customerName || "";
-      const details = encodeURIComponent(`Appointment Ref: ${ref}\nClient: ${name}\nStudio: ${siteConfig.address}`);
-      const location = encodeURIComponent(siteConfig.address);
-      return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&details=${details}&location=${location}`;
-    } catch (e) {
-      return "#";
-    }
+    return buildGoogleCalendarUrl(b, siteConfig);
   };
 
   const formatLocalDate = (d) => {

@@ -55,6 +55,7 @@ import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import ReceiptModal from "../components/ReceiptModal";
 import { siteConfig } from "../config/siteConfig";
+import { getPasswordRequirements } from "../utils/password";
 
 const inputClass =
   "w-full max-w-full min-w-0 rounded-xl border border-rosegold-200 bg-white/80 px-4 py-3 text-ink transition focus:border-wine focus:outline-none focus:ring-2 focus:ring-wine/20 min-h-[48px] box-border appearance-none";
@@ -63,16 +64,7 @@ const labelClass =
   "block text-xs font-semibold uppercase tracking-wider text-warmgrey mb-2";
 
 const PasswordRequirements = ({ password }) => {
-  const reqs = [
-    { label: "At least 8 characters", valid: password.length >= 8 },
-    { label: "1 uppercase letter (A-Z)", valid: /[A-Z]/.test(password) },
-    { label: "1 lowercase letter (a-z)", valid: /[a-z]/.test(password) },
-    { label: "1 number (0-9)", valid: /[0-9]/.test(password) },
-    {
-      label: "1 special character (!@#$%^&* etc.)",
-      valid: /[!@#$%^&*(),.?":{}|<>]/.test(password),
-    },
-  ];
+  const reqs = getPasswordRequirements(password);
 
   return (
     <div className="mt-3 space-y-1.5 rounded-xl border border-rosegold-100 bg-rosegold-50/50 p-3.5 text-xs">
