@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
-import { Eye, EyeOff, Lock, User, Sparkles, ShieldCheck, CheckCircle2, AlertCircle, X, Smartphone, ArrowRight, KeyRound } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Eye, EyeOff, Lock, User, Sparkles, ShieldCheck, CheckCircle2, AlertCircle, X, Smartphone, ArrowRight } from "lucide-react";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import { siteConfig } from "../config/siteConfig";

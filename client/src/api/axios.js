@@ -10,9 +10,7 @@ const getBaseUrl = () => {
     }
     return envUrl;
   }
-  return import.meta.env.PROD
-    ? "https://sister-beauty-server.onrender.com/api"
-    : "http://localhost:5000/api";
+  return import.meta.env.PROD ? "/api" : "http://localhost:5000/api";
 };
 
 const api = axios.create({

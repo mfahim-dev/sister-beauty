@@ -10,5 +10,4 @@ export const siteConfig = {
   instagramUrl: "https://instagram.com/sister___beauty_",
   tiktok: "@sister___beauty_",
   tiktokUrl: "https://www.tiktok.com/@sister___beauty_",
-  adminAccessKey: "studio-secret", // Secret key to unlock the public /admin entrance gate
 };

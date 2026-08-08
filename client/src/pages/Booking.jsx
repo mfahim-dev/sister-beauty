@@ -12,12 +12,13 @@ import {
   ShieldCheck,
   Check,
   CheckCircle2,
-  Printer,
   FileText,
   ChevronDown,
+  MailCheck,
 } from "lucide-react";
 import api from "../api/axios";
 import ReceiptModal from "../components/ReceiptModal";
+import ConfirmModal from "../components/ConfirmModal";
 import { siteConfig } from "../config/siteConfig";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -31,6 +32,7 @@ const labelClass =
 export default function Booking() {
   const { t, i18n } = useTranslation();
   const lang = i18n.language === "it" ? "it" : "en";
+  const isIt = lang === "it";
   const [searchParams] = useSearchParams();
   const preselectedServiceId = searchParams.get("service");
 
@@ -48,6 +50,10 @@ export default function Booking() {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+  const [emailVerificationToken, setEmailVerificationToken] = useState("");
+  const [emailVerificationStatus, setEmailVerificationStatus] = useState("");
+  const [emailVerificationLoading, setEmailVerificationLoading] = useState(false);
   const [phone, setPhone] = useState("");
 
   const [fieldErrors, setFieldErrors] = useState({});
@@ -174,6 +180,9 @@ export default function Booking() {
     else if (!EMAIL_REGEX.test(email.trim()))
       errors.email =
         t("booking.errorEmailInvalid") || "Invalid email address.";
+    else if (!emailVerificationToken)
+      errors.email =
+        t("booking.errorEmailUnverified") || "Verify your email address before booking.";
 
     if (!phone)
       errors.phone =
@@ -216,6 +225,7 @@ export default function Booking() {
         customerPhone: phone,
         service: selectedService,
         slot: selectedSlot,
+        emailVerificationToken,
       });
       setConfirmedBooking(res.data);
       setStatus("success");
@@ -226,6 +236,9 @@ export default function Booking() {
       setFirstName("");
       setLastName("");
       setEmail("");
+      setEmailCode("");
+      setEmailVerificationToken("");
+      setEmailVerificationStatus("");
       setPhone("");
       setSelectedSlot("");
       setDate(null);
@@ -240,22 +253,66 @@ export default function Booking() {
     }
   };
 
+  const handleEmailChange = (value) => {
+    setEmail(value);
+    setEmailCode("");
+    setEmailVerificationToken("");
+    setEmailVerificationStatus("");
+    setFieldErrors((previous) => ({ ...previous, email: undefined }));
+  };
+
+  const requestEmailCode = async () => {
+    if (!EMAIL_REGEX.test(email.trim())) {
+      setFieldErrors((previous) => ({ ...previous, email: "Enter a valid email address first." }));
+      return;
+    }
+    setEmailVerificationLoading(true);
+    setEmailVerificationStatus("");
+    try {
+      const response = await api.post("/bookings/email-verification/request", { email: email.trim() });
+      const developmentHint = response.data.developmentCode
+        ? ` Development code: ${response.data.developmentCode}`
+        : "";
+      setEmailVerificationStatus(`${response.data.message}${developmentHint}`);
+    } catch (error) {
+      setEmailVerificationStatus(error.response?.data?.message || "Unable to send the verification code.");
+    } finally {
+      setEmailVerificationLoading(false);
+    }
+  };
+
+  const verifyEmailCode = async () => {
+    if (!/^\d{6}$/.test(emailCode.trim())) {
+      setEmailVerificationStatus("Enter the six-digit code from your email.");
+      return;
+    }
+    setEmailVerificationLoading(true);
+    try {
+      const response = await api.post("/bookings/email-verification/verify", {
+        email: email.trim(),
+        code: emailCode.trim(),
+      });
+      setEmailVerificationToken(response.data.verificationToken);
+      setEmailVerificationStatus(response.data.message);
+      setFieldErrors((previous) => ({ ...previous, email: undefined }));
+    } catch (error) {
+      setEmailVerificationStatus(error.response?.data?.message || "Unable to verify this code.");
+    } finally {
+      setEmailVerificationLoading(false);
+    }
+  };
+
   const handleLookup = async (e) => {
     e.preventDefault();
     if (!lookupQuery.trim()) {
-      setLookupStatus("Please enter your Booking Reference Code (e.g. SB-8492) or Email.");
+      setLookupStatus("Please enter your private Booking Reference Code (e.g. SB-A1B2C3D4).");
       return;
     }
     setLookupLoading(true);
     setLookupStatus("");
     setCancelStatus("");
     try {
-      const isEmail = EMAIL_REGEX.test(lookupQuery.trim());
-      const payload = isEmail
-        ? { email: lookupQuery.trim() }
-        : { referenceCode: lookupQuery.trim() };
-
-      const res = await api.post("/bookings/lookup", payload);
+      const res = await api.post("/bookings/lookup", { referenceCode: lookupQuery.trim() });
       setUserBookings(res.data);
       if (res.data.length === 0) {
         setLookupStatus("No appointments found matching this reference code or email.");
@@ -274,11 +331,7 @@ export default function Booking() {
         referenceCode: refOrId,
       });
       setCancelStatus(res.data.message || "Appointment cancelled free of charge.");
-      const isEmail = EMAIL_REGEX.test(lookupQuery.trim());
-      const payload = isEmail
-        ? { email: lookupQuery.trim() }
-        : { referenceCode: lookupQuery.trim() };
-      const updated = await api.post("/bookings/lookup", payload);
+      const updated = await api.post("/bookings/lookup", { referenceCode: lookupQuery.trim() });
       setUserBookings(updated.data);
     } catch (err) {
       setCancelStatus(err.response?.data?.message || "Failed to cancel appointment.");
@@ -364,18 +417,18 @@ export default function Booking() {
               {t("booking.lookupTitle") || "Manage Appointment or Cancel"}
             </h2>
             <p className="mt-2 text-sm text-warmgrey">
-              {t("booking.lookupDesc") || "Enter your Booking Reference Code (e.g. SB-8492) or Email address to view your details, download your receipt, or cancel free of charge."}
+              {t("booking.lookupDesc") || "Enter the private booking reference from your confirmation email to view, save, or cancel your appointment."}
             </p>
 
             <form onSubmit={handleLookup} className="mt-6 space-y-4">
               <div>
-                <label className={labelClass}>{t("booking.lookupInputLabel") || "Booking Reference Code or Email"}</label>
+                <label className={labelClass}>{t("booking.lookupInputLabel") || "Booking Reference Code"}</label>
                 <input
                   type="text"
                   value={lookupQuery}
                   onChange={(e) => setLookupQuery(e.target.value)}
                   className={inputClass}
-                  placeholder={t("booking.lookupInputPlaceholder") || "e.g. SB-8492 or email@example.com"}
+                  placeholder={t("booking.lookupInputPlaceholder") || "e.g. SB-A1B2C3D4"}
                   required
                 />
               </div>
@@ -766,10 +819,61 @@ export default function Booking() {
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => handleEmailChange(e.target.value)}
                   className={inputClass}
                   placeholder="jane@example.com"
+                  disabled={Boolean(emailVerificationToken)}
                 />
+                <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                  {!emailVerificationToken && (
+                    <button
+                      type="button"
+                      onClick={requestEmailCode}
+                      disabled={emailVerificationLoading}
+                      className="rounded-full border border-rosegold-200 bg-white px-4 py-2 text-xs font-semibold text-wine transition hover:border-wine disabled:opacity-60"
+                    >
+                      {emailVerificationLoading ? "Sending…" : "Send verification code"}
+                    </button>
+                  )}
+                  {!emailVerificationToken && emailVerificationStatus && (
+                    <div className="flex flex-1 gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={emailCode}
+                        onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, ""))}
+                        className={inputClass}
+                        placeholder="6-digit code"
+                      />
+                      <button
+                        type="button"
+                        onClick={verifyEmailCode}
+                        disabled={emailVerificationLoading}
+                        className="rounded-full bg-wine px-4 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                      >
+                        Verify
+                      </button>
+                    </div>
+                  )}
+                  {emailVerificationToken && (
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+                        <MailCheck size={16} /> Email verified
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleEmailChange("")}
+                        className="text-xs font-medium text-warmgrey underline underline-offset-4 hover:text-wine"
+                      >
+                        Change email
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {emailVerificationStatus && !emailVerificationToken && (
+                  <p className="mt-2 text-xs text-warmgrey">{emailVerificationStatus}</p>
+                )}
                 {fieldErrors.email && (
                   <p className="mt-1 text-xs text-wine">{fieldErrors.email}</p>
                 )}

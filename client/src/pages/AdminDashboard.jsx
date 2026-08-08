@@ -54,6 +54,7 @@ import {
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import ReceiptModal from "../components/ReceiptModal";
+import { siteConfig } from "../config/siteConfig";
 
 const inputClass =
   "w-full max-w-full min-w-0 rounded-xl border border-rosegold-200 bg-white/80 px-4 py-3 text-ink transition focus:border-wine focus:outline-none focus:ring-2 focus:ring-wine/20 min-h-[48px] box-border appearance-none";
@@ -122,6 +123,8 @@ export default function AdminDashboard() {
   const [loading2FA, setLoading2FA] = useState(false);
   const [twoFactorData, setTwoFactorData] = useState(null);
   const [copied2FASecret, setCopied2FASecret] = useState(false);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [twoFactorStatus, setTwoFactorStatus] = useState("");
 
   const fetch2FAInfo = async () => {
     setLoading2FA(true);
@@ -133,6 +136,18 @@ export default function AdminDashboard() {
       console.error("Error fetching 2FA info", err);
     } finally {
       setLoading2FA(false);
+    }
+  };
+
+  const enableTwoFactor = async () => {
+    setTwoFactorStatus("");
+    try {
+      const res = await api.post("/admin/2fa-enable", { authenticatorCode: twoFactorCode });
+      setTwoFactorData((previous) => ({ ...previous, twoFactorEnabled: true }));
+      setTwoFactorStatus(res.data.message);
+      setTwoFactorCode("");
+    } catch (err) {
+      setTwoFactorStatus(err.response?.data?.message || "Unable to verify authenticator code.");
     }
   };
 
@@ -269,23 +284,13 @@ export default function AdminDashboard() {
     }
   };
 
-  const [createdAdminKeyInfo, setCreatedAdminKeyInfo] = useState(null);
-  const [copiedAdminKey, setCopiedAdminKey] = useState(false);
-
   const handleCreateAdmin = async (e) => {
     e.preventDefault();
     setAdminStatus("");
     setAdminError("");
-    setCreatedAdminKeyInfo(null);
     try {
       const res = await api.post("/admin/register", newAdmin);
       setAdminStatus(res.data.message || "New admin created successfully.");
-      if (res.data.accessKey) {
-        setCreatedAdminKeyInfo({
-          username: res.data.username,
-          accessKey: res.data.accessKey,
-        });
-      }
       setNewAdmin({ username: "", password: "" });
       loadAdmins();
     } catch (err) {
@@ -1884,6 +1889,28 @@ export default function AdminDashboard() {
                               {copied2FASecret ? <CheckCircle2 size={14} className="text-emerald-600" /> : <Copy size={14} />}
                             </button>
                           </div>
+                          {!twoFactorData.twoFactorEnabled && (
+                            <div className="flex flex-col gap-2 pt-2 sm:flex-row">
+                              <input
+                                value={twoFactorCode}
+                                onChange={(event) => setTwoFactorCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                                inputMode="numeric"
+                                placeholder="6-digit code"
+                                className="rounded-xl border border-rosegold-200 bg-white px-3 py-2 text-sm"
+                              />
+                              <button
+                                type="button"
+                                onClick={enableTwoFactor}
+                                className="rounded-full bg-wine px-4 py-2 text-xs font-semibold text-white"
+                              >
+                                Confirm setup
+                              </button>
+                            </div>
+                          )}
+                          {twoFactorData.twoFactorEnabled && (
+                            <p className="text-xs font-semibold text-emerald-700">Authenticator recovery is enabled.</p>
+                          )}
+                          {twoFactorStatus && <p className="text-xs text-warmgrey">{twoFactorStatus}</p>}
                         </div>
                       </div>
                     )}
@@ -2009,7 +2036,7 @@ export default function AdminDashboard() {
                       <label className={labelClass}>Studio Name</label>
                       <input
                         type="text"
-                        value="Sister Beauty Studio"
+                        value={siteConfig.brandName}
                         disabled
                         className={inputClass + " bg-rosegold-50/50 text-warmgrey cursor-not-allowed"}
                       />
@@ -2018,7 +2045,7 @@ export default function AdminDashboard() {
                       <label className={labelClass}>Booking Contact Email</label>
                       <input
                         type="text"
-                        value="bookings@sisterbeauty.com"
+                        value={siteConfig.email}
                         disabled
                         className={inputClass + " bg-rosegold-50/50 text-warmgrey cursor-not-allowed"}
                       />
@@ -2132,40 +2159,6 @@ export default function AdminDashboard() {
                 {adminStatus && (
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">
                     {adminStatus}
-                  </div>
-                )}
-
-                {createdAdminKeyInfo && (
-                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2.5 animate-in fade-in duration-200">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <CheckCircle2 size={16} className="text-emerald-600" />
-                        <span>Assigned Entrance Key for {createdAdminKeyInfo.username}</span>
-                      </span>
-                    </div>
-                    <p className="text-xs text-emerald-900 leading-relaxed">
-                      Send this 6-digit entrance key to <strong>{createdAdminKeyInfo.username}</strong> to unlock their entrance gate:
-                    </p>
-                    <div className="flex items-center gap-3 pt-1">
-                      <code className="rounded-xl bg-white px-4 py-2 font-mono text-lg font-bold text-wine border border-emerald-300 tracking-widest select-all shadow-2xs">
-                        {createdAdminKeyInfo.accessKey}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard.writeText(createdAdminKeyInfo.accessKey);
-                          setCopiedAdminKey(true);
-                          setTimeout(() => setCopiedAdminKey(false), 2000);
-                        }}
-                        className="rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 transition flex items-center gap-1.5 shadow-2xs"
-                      >
-                        {copiedAdminKey ? <CheckCircle2 size={14} className="text-emerald-600" /> : <Copy size={14} />}
-                        <span>{copiedAdminKey ? "Copied!" : "Copy Key"}</span>
-                      </button>
-                    </div>
-                    <p className="text-[11px] text-emerald-700 italic pt-1">
-                      * The new admin will also be forced to create their own secret password when logging in for the first time.
-                    </p>
                   </div>
                 )}
 
