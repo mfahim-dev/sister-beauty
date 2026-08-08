@@ -1,4 +1,5 @@
 const Service = require("../models/Service");
+const logAudit = require("../utils/auditLogger");
 
 // GET all active services
 exports.getServices = async (req, res) => {
@@ -17,6 +18,12 @@ exports.createService = async (req, res) => {
   try {
     const service = new Service(req.body);
     await service.save();
+    await logAudit({
+      adminUsername: req.admin.username,
+      action: "SERVICE_CREATED",
+      details: `Created service ${service._id} (${service.name.en})`,
+      req,
+    });
     res.status(201).json(service);
   } catch (err) {
     res
@@ -33,6 +40,12 @@ exports.updateService = async (req, res) => {
     });
 
     if (!service) return res.status(404).json({ message: "Service not found" });
+    await logAudit({
+      adminUsername: req.admin.username,
+      action: "SERVICE_UPDATED",
+      details: `Updated service ${service._id} (${service.name.en})`,
+      req,
+    });
     res.json(service);
   } catch (err) {
     res
@@ -48,6 +61,12 @@ exports.deleteService = async (req, res) => {
 
     service.active = false;
     await service.save();
+    await logAudit({
+      adminUsername: req.admin.username,
+      action: "SERVICE_DELETED",
+      details: `Archived service ${service._id} (${service.name.en})`,
+      req,
+    });
     res.json({ message: "Service removed" });
   } catch (err) {
     res

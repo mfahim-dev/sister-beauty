@@ -27,6 +27,7 @@ const auditLogSchema = new mongoose.Schema({
       'SERVICE_UPDATED',
       'SERVICE_DELETED',
       'SLOT_CREATED',
+      'SLOT_UPDATED',
       'SLOT_DELETED',
       'SETTINGS_UPDATED',
     ],

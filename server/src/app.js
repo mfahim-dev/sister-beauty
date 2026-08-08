@@ -7,16 +7,43 @@ const slotsRoutes = require("./routes/slots");
 const bookingsRoutes = require("./routes/bookings");
 const adminRoutes = require("./routes/admin");
 const analyticsRoutes = require("./routes/analytics");
-const { clientOrigins } = require("./config/env");
+const { clientOrigins, nodeEnv } = require("./config/env");
 
 const app = express();
 app.disable("x-powered-by");
+app.set("trust proxy", 1);
+
+const originMatches = (origin, configuredOrigin) => {
+  if (!configuredOrigin.includes("*")) return origin === configuredOrigin;
+  const pattern = configuredOrigin
+    .replace(/[.+?^${}()|[\]\\]/g, "\\$&")
+    .replaceAll("*", "[^.]+");
+  return new RegExp(`^${pattern}$`).test(origin);
+};
+
+const isDevelopmentOrigin = (origin) => {
+  if (nodeEnv === "production") return false;
+  try {
+    const { hostname, protocol } = new URL(origin);
+    return protocol === "http:" && ["localhost", "127.0.0.1"].includes(hostname);
+  } catch (_error) {
+    return false;
+  }
+};
 
 app.use(
   cors({
     origin(origin, callback) {
-      if (!origin || clientOrigins.includes(origin)) return callback(null, true);
-      return callback(new Error("Origin is not allowed by CORS."));
+      if (
+        !origin ||
+        isDevelopmentOrigin(origin) ||
+        clientOrigins.some((configuredOrigin) => originMatches(origin, configuredOrigin))
+      ) {
+        return callback(null, true);
+      }
+      const error = new Error("Origin is not allowed by CORS.");
+      error.status = 403;
+      return callback(error);
     },
     credentials: true,
   })
@@ -46,5 +73,12 @@ app.use("/admin", adminRoutes);
 
 app.use("/api/analytics", analyticsRoutes);
 app.use("/analytics", analyticsRoutes);
+
+app.use((error, _req, res, next) => {
+  if (error?.status === 403 && error.message === "Origin is not allowed by CORS.") {
+    return res.status(403).json({ message: error.message });
+  }
+  return next(error);
+});
 
 module.exports = app;

@@ -7,6 +7,7 @@ const { sendEmailVerificationCode } = require("../utils/mailer");
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const normalizeEmail = (email) => String(email || "").trim().toLowerCase();
 const hashCode = (code) => crypto.createHmac("sha256", jwtSecret).update(code).digest("hex");
+const hashTokenId = (tokenId) => crypto.createHmac("sha256", jwtSecret).update(tokenId).digest("hex");
 
 exports.requestEmailVerification = async (req, res) => {
   try {
@@ -46,7 +47,10 @@ exports.verifyEmailCode = async (req, res) => {
       return res.status(400).json({ message: "Email and a valid six-digit code are required." });
     }
 
-    const verification = await EmailVerification.findOne({ email }).sort({ createdAt: -1 });
+    const verification = await EmailVerification.findOne({
+      email,
+      verifiedAt: { $exists: false },
+    }).sort({ createdAt: -1 });
     if (!verification || verification.expiresAt <= new Date()) {
       return res.status(400).json({ message: "The verification code has expired. Request a new one." });
     }
@@ -64,11 +68,26 @@ exports.verifyEmailCode = async (req, res) => {
       return res.status(400).json({ message: "The verification code is incorrect." });
     }
 
-    await verification.deleteOne();
+    const tokenId = crypto.randomUUID();
+    const verifiedAt = new Date();
+    const verifiedRecord = await EmailVerification.findOneAndUpdate(
+      { _id: verification._id, verifiedAt: { $exists: false } },
+      {
+        $set: {
+          tokenIdHash: hashTokenId(tokenId),
+          verifiedAt,
+          expiresAt: new Date(verifiedAt.getTime() + 30 * 60 * 1000),
+        },
+      },
+      { new: true },
+    );
+    if (!verifiedRecord) {
+      return res.status(409).json({ message: "This verification code has already been used." });
+    }
     const verificationToken = jwt.sign(
       { email, purpose: "booking-email-verification" },
       jwtSecret,
-      { expiresIn: "30m" },
+      { expiresIn: "30m", jwtid: tokenId },
     );
     return res.json({ message: "Email verified successfully.", verificationToken });
   } catch (error) {

@@ -12,13 +12,17 @@ const {
   verifyEmailCode,
 } = require("../controllers/emailVerification");
 const auth = require("../middleware/auth");
-const { emailVerificationLimiter } = require("../middleware/rateLimiter");
+const {
+  emailVerificationLimiter,
+  lookupLimiter,
+  bookingLimiter,
+} = require("../middleware/rateLimiter");
 
 router.post("/email-verification/request", emailVerificationLimiter, requestEmailVerification);
 router.post("/email-verification/verify", emailVerificationLimiter, verifyEmailCode);
-router.post("/", createBooking);
-router.post("/lookup", lookupBookings);
-router.post("/cancel-client", cancelBookingByClient);
+router.post("/", bookingLimiter, createBooking);
+router.post("/lookup", lookupLimiter, lookupBookings);
+router.post("/cancel-client", bookingLimiter, cancelBookingByClient);
 router.get("/", auth, getBookings);
 router.put("/:id", auth, updateBooking);
 

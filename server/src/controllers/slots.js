@@ -1,4 +1,5 @@
 const Slot = require("../models/Slot");
+const logAudit = require("../utils/auditLogger");
 
 // GET available slots (optionally filter by date)
 exports.getSlots = async (req, res) => {
@@ -24,6 +25,12 @@ exports.createSlot = async (req, res) => {
   try {
     const slot = new Slot(req.body);
     await slot.save();
+    await logAudit({
+      adminUsername: req.admin.username,
+      action: "SLOT_CREATED",
+      details: `Created slot ${slot._id} for ${slot.date.toISOString()} ${slot.startTime}-${slot.endTime}`,
+      req,
+    });
     res.status(201).json(slot);
   } catch (err) {
     res
@@ -40,6 +47,12 @@ exports.updateSlot = async (req, res) => {
     });
 
     if (!slot) return res.status(404).json({ message: "Slot not found" });
+    await logAudit({
+      adminUsername: req.admin.username,
+      action: "SLOT_UPDATED",
+      details: `Updated slot ${slot._id}`,
+      req,
+    });
     res.json(slot);
   } catch (err) {
     res
@@ -50,8 +63,24 @@ exports.updateSlot = async (req, res) => {
 
 exports.deleteSlot = async (req, res) => {
   try {
-    const slot = await Slot.findByIdAndDelete(req.params.id);
-    if (!slot) return res.status(404).json({ message: "Slot not found" });
+    const existingSlot = await Slot.findById(req.params.id);
+    if (!existingSlot) return res.status(404).json({ message: "Slot not found" });
+    if (existingSlot.isBooked) {
+      return res.status(400).json({
+        message: "This slot has an active booking and cannot be deleted. Cancel the booking first.",
+      });
+    }
+
+    const slot = await Slot.findOneAndDelete({ _id: req.params.id, isBooked: false });
+    if (!slot) {
+      return res.status(409).json({ message: "The slot changed and could not be deleted. Refresh and try again." });
+    }
+    await logAudit({
+      adminUsername: req.admin.username,
+      action: "SLOT_DELETED",
+      details: `Deleted slot ${slot._id} for ${slot.date.toISOString()} ${slot.startTime}-${slot.endTime}`,
+      req,
+    });
     res.json({ message: "Slot removed" });
   } catch (err) {
     res

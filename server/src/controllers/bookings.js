@@ -3,6 +3,7 @@ const jwt = require("jsonwebtoken");
 const Booking = require("../models/Booking");
 const Slot = require("../models/Slot");
 const Service = require("../models/Service");
+const EmailVerification = require("../models/EmailVerification");
 const { jwtSecret } = require("../config/env");
 const {
   sendBookingConfirmationEmail,
@@ -13,15 +14,78 @@ const logAudit = require("../utils/auditLogger");
 
 const normalizeEmail = (email) => String(email || "").trim().toLowerCase();
 const createReference = () => `SB-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+const hashTokenId = (tokenId) => crypto.createHmac("sha256", jwtSecret).update(tokenId).digest("hex");
 
 function verifyCustomerEmail(email, token) {
-  if (!token) return false;
+  if (!token) return null;
   try {
     const payload = jwt.verify(token, jwtSecret);
-    return payload.purpose === "booking-email-verification" && payload.email === email;
+    return payload.purpose === "booking-email-verification" && payload.email === email && payload.jti
+      ? payload
+      : null;
   } catch (_error) {
-    return false;
+    return null;
   }
+}
+
+const maskEmail = (email) => {
+  const [local = "", domain = ""] = String(email || "").split("@");
+  return domain ? `${local.slice(0, 1)}***@${domain}` : "";
+};
+
+const maskPhone = (phone) => {
+  const value = String(phone || "");
+  return value.length > 2 ? `${"•".repeat(Math.min(value.length - 2, 8))}${value.slice(-2)}` : value;
+};
+
+const maskName = (name) => {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return parts[0] || "";
+  return `${parts[0]} ${parts.at(-1).slice(0, 1)}.`;
+};
+
+function toPublicBooking(booking) {
+  const source = booking?.toObject ? booking.toObject() : booking;
+  if (!source) return null;
+  return {
+    _id: source._id,
+    bookingReference: source.bookingReference,
+    customerName: maskName(source.customerName),
+    customerEmail: maskEmail(source.customerEmail),
+    customerPhone: maskPhone(source.customerPhone),
+    status: source.status,
+    createdAt: source.createdAt,
+    service: source.service && typeof source.service === "object"
+      ? {
+          _id: source.service._id,
+          name: source.service.name,
+          price: source.service.price,
+          durationMinutes: source.service.durationMinutes,
+        }
+      : source.service,
+    slot: source.slot && typeof source.slot === "object"
+      ? {
+          _id: source.slot._id,
+          date: source.slot.date,
+          startTime: source.slot.startTime,
+          endTime: source.slot.endTime,
+        }
+      : source.slot,
+  };
+}
+
+async function releaseBookingClaims({ slot, verification }) {
+  const rollbacks = [];
+  if (slot) {
+    rollbacks.push(Slot.findByIdAndUpdate(slot._id, { isBooked: false, $unset: { service: 1 } }));
+  }
+  if (verification) {
+    rollbacks.push(EmailVerification.updateOne(
+      { _id: verification._id, consumedAt: verification.consumedAt },
+      { $unset: { consumedAt: 1 } },
+    ));
+  }
+  await Promise.allSettled(rollbacks);
 }
 
 async function deliverNotification(sender, payload) {
@@ -36,6 +100,8 @@ async function deliverNotification(sender, payload) {
 
 exports.createBooking = async (req, res) => {
   let claimedSlot = null;
+  let claimedVerification = null;
+  let createdBooking = null;
   try {
     const {
       slot: slotId,
@@ -51,21 +117,41 @@ exports.createBooking = async (req, res) => {
     if (!customerName?.trim() || !email || !customerPhone || !slotId || !serviceId) {
       return res.status(400).json({ message: "Name, verified email, phone, service, and slot are required." });
     }
-    if (!verifyCustomerEmail(email, emailVerificationToken)) {
+    const verificationPayload = verifyCustomerEmail(email, emailVerificationToken);
+    if (!verificationPayload) {
       return res.status(403).json({ message: "Verify this email address again before booking." });
     }
 
     const service = await Service.findOne({ _id: serviceId, active: true });
     if (!service) return res.status(404).json({ message: "Service not found or unavailable." });
 
+    claimedVerification = await EmailVerification.findOneAndUpdate(
+      {
+        email,
+        tokenIdHash: hashTokenId(verificationPayload.jti),
+        verifiedAt: { $exists: true },
+        consumedAt: { $exists: false },
+        expiresAt: { $gt: new Date() },
+      },
+      { $set: { consumedAt: new Date() } },
+      { new: true },
+    );
+    if (!claimedVerification) {
+      return res.status(403).json({ message: "This email verification has expired or was already used." });
+    }
+
     claimedSlot = await Slot.findOneAndUpdate(
       { _id: slotId, isBooked: false },
       { $set: { isBooked: true, service: serviceId } },
       { new: true },
     );
-    if (!claimedSlot) return res.status(409).json({ message: "This slot is no longer available." });
+    if (!claimedSlot) {
+      await releaseBookingClaims({ verification: claimedVerification });
+      claimedVerification = null;
+      return res.status(409).json({ message: "This slot is no longer available." });
+    }
 
-    const booking = await Booking.create({
+    createdBooking = await Booking.create({
       bookingReference: createReference(),
       customerName: customerName.trim(),
       customerEmail: email,
@@ -76,16 +162,23 @@ exports.createBooking = async (req, res) => {
       notes: notes?.trim(),
       customerEmailVerifiedAt: new Date(),
     });
-    const populatedBooking = await Booking.findById(booking._id).populate("service").populate("slot");
+    let populatedBooking = createdBooking;
+    try {
+      populatedBooking = await Booking.findById(createdBooking._id).populate("service").populate("slot");
+    } catch (error) {
+      console.error(`Booking population failed: ${error.message}`);
+    }
     const emailDelivered = await deliverNotification(sendBookingConfirmationEmail, {
       booking: populatedBooking,
-      service: populatedBooking.service,
-      slot: populatedBooking.slot,
+      service: populatedBooking.service || service,
+      slot: populatedBooking.slot || claimedSlot,
     });
 
     return res.status(201).json({ ...populatedBooking.toObject(), emailDelivered });
   } catch (error) {
-    if (claimedSlot) await Slot.findByIdAndUpdate(claimedSlot._id, { isBooked: false, $unset: { service: 1 } });
+    if (!createdBooking) {
+      await releaseBookingClaims({ slot: claimedSlot, verification: claimedVerification });
+    }
     const duplicateReference = error?.code === 11000;
     return res.status(duplicateReference ? 409 : 400).json({
       message: duplicateReference ? "Please retry your booking." : "Error creating booking",
@@ -104,6 +197,8 @@ exports.getBookings = async (_req, res) => {
 };
 
 exports.updateBooking = async (req, res) => {
+  let reopenedSlot = null;
+  let statusSaved = false;
   try {
     const validStatuses = ["pending", "confirmed", "completed", "no-show", "cancelled"];
     const { status } = req.body;
@@ -112,8 +207,23 @@ exports.updateBooking = async (req, res) => {
     const booking = await Booking.findById(req.params.id);
     if (!booking) return res.status(404).json({ message: "Booking not found" });
     const previousStatus = booking.status;
+
+    if (previousStatus === "cancelled" && status !== "cancelled" && booking.slot) {
+      reopenedSlot = await Slot.findOneAndUpdate(
+        { _id: booking.slot, isBooked: false },
+        { $set: { isBooked: true, service: booking.service } },
+        { new: true },
+      );
+      if (!reopenedSlot) {
+        return res.status(409).json({
+          message: "This booking cannot be reopened because its original slot is no longer available.",
+        });
+      }
+    }
+
     booking.status = status;
     await booking.save();
+    statusSaved = true;
     if (status === "cancelled" && booking.slot) {
       await Slot.findByIdAndUpdate(booking.slot, { isBooked: false, $unset: { service: 1 } });
     }
@@ -135,6 +245,11 @@ exports.updateBooking = async (req, res) => {
     }
     return res.json(updatedBooking);
   } catch (error) {
+    if (reopenedSlot && !statusSaved) {
+      await Promise.allSettled([
+        Slot.findByIdAndUpdate(reopenedSlot._id, { isBooked: false, $unset: { service: 1 } }),
+      ]);
+    }
     return res.status(500).json({ message: "Error updating booking", error: error.message });
   }
 };
@@ -146,7 +261,7 @@ exports.lookupBookings = async (req, res) => {
     const booking = await Booking.findOne({ bookingReference: referenceCode })
       .populate("service")
       .populate("slot");
-    return res.json(booking ? [booking] : []);
+    return res.json(booking ? [toPublicBooking(booking)] : []);
   } catch (error) {
     return res.status(500).json({ message: "Error looking up appointment", error: error.message });
   }
@@ -157,14 +272,22 @@ exports.cancelBookingByClient = async (req, res) => {
     const referenceCode = String(req.body.referenceCode || "").trim().toUpperCase();
     if (!referenceCode) return res.status(400).json({ message: "Booking reference code is required." });
 
-    const booking = await Booking.findOne({ bookingReference: referenceCode });
-    if (!booking) return res.status(404).json({ message: "No appointment matches this reference code." });
-    if (["cancelled", "completed", "no-show"].includes(booking.status)) {
-      return res.status(400).json({ message: "This appointment can no longer be cancelled." });
+    const booking = await Booking.findOneAndUpdate(
+      {
+        bookingReference: referenceCode,
+        status: { $nin: ["cancelled", "completed", "no-show"] },
+      },
+      { $set: { status: "cancelled" } },
+      { new: true },
+    );
+    if (!booking) {
+      const existing = await Booking.exists({ bookingReference: referenceCode });
+      return res.status(existing ? 400 : 404).json({
+        message: existing
+          ? "This appointment can no longer be cancelled."
+          : "No appointment matches this reference code.",
+      });
     }
-
-    booking.status = "cancelled";
-    await booking.save();
     await Slot.findByIdAndUpdate(booking.slot, { isBooked: false, $unset: { service: 1 } });
     const populated = await Booking.findById(booking._id).populate("service").populate("slot");
     const emailDelivered = await deliverNotification(sendBookingCancellationEmail, {

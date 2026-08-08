@@ -30,8 +30,26 @@ const emailVerificationLimiter = rateLimit({
   message: { message: 'Too many verification requests. Please try again in 15 minutes.' },
 });
 
+const lookupLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many appointment lookups. Please try again in 15 minutes.' },
+});
+
+const bookingLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many booking requests. Please try again in 15 minutes.' },
+});
+
 module.exports = {
   loginLimiter,
   resetLimiter,
   emailVerificationLimiter,
+  lookupLimiter,
+  bookingLimiter,
 };

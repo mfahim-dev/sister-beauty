@@ -25,8 +25,8 @@ adminSchema.statics.validatePasswordStrength = function (password) {
   if (!/[0-9]/.test(password)) {
     return "Password must contain at least one digit (0-9).";
   }
-  if (!/[!@#$%^&*(),.?":{}|<>]/.test(password)) {
-    return "Password must contain at least one special character (!@#$%^&* etc.).";
+  if (!/[!@#$%^&*(),.?":{}|<>\[\]\\/\-_+=~`';]/.test(password)) {
+    return "Password must contain at least one special character (!@#$%^&*_-+=~ etc.).";
   }
   return null;
 };
