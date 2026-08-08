@@ -129,7 +129,7 @@ The booking email flow is:
 2. Only a keyed SHA-256 hash of the code is stored in MongoDB.
 3. The record expires after ten minutes and is limited to five attempts.
 4. Successful verification returns a 30-minute, email-bound token.
-5. Booking creation validates that token before atomically claiming the slot.
+5. Booking creation atomically consumes that one-time token before claiming the slot; failed claims release it for a safe retry.
 6. Confirmation, cancellation, and admin status changes trigger customer emails.
 
 ## Main API routes
@@ -153,7 +153,7 @@ The booking email flow is:
 
 - The client is configured for Vercel and uses route-level code splitting.
 - The default production client uses same-origin `/api` requests, which the root Vercel configuration proxies to the backend. Set `VITE_API_URL` when deploying without that proxy.
-- Set `CLIENT_ORIGIN` to the exact production frontend URL. Multiple origins can be comma-separated.
+- Set `CLIENT_ORIGIN` to the exact production frontend URL. Multiple origins can be comma-separated; a single hostname segment can use `*` for preview deployments, such as `https://*.vercel.app`.
 - The server refuses to start without `MONGODB_URI` and a JWT secret of at least 32 characters.
 - Never commit `.env` files. If credentials were previously committed, rotate them in MongoDB, SMTP, and the hosting providers; removing them from the current source does not remove them from Git history.
 
