@@ -89,7 +89,7 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop Navigation Links */}
-        <nav className="hidden items-center gap-1.5 md:flex lg:gap-2 xl:gap-3">
+        <nav className="hidden items-center gap-1 lg:flex lg:gap-1.5 xl:gap-2">
           {navLinks.map((link) => (
             <NavLink key={link.path} to={link.path} className={linkClass}>
               {t(link.labelKey)}
@@ -105,7 +105,7 @@ export default function Navbar() {
         </nav>
 
         {/* Mobile Hamburger Toggle */}
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2 lg:hidden">
           {!isAdminRoute && <LanguageSwitch />}
           <button
             type="button"
@@ -126,7 +126,7 @@ export default function Navbar() {
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.2 }}
-            className="border-t border-rosegold-100 bg-white/95 px-6 py-4 backdrop-blur-md md:hidden space-y-2"
+            className="space-y-2 border-t border-rosegold-100 bg-white/95 px-6 py-4 backdrop-blur-md lg:hidden"
           >
             <div className="flex flex-col gap-1">
               {navLinks.map((link) => (

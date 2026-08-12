@@ -64,24 +64,40 @@ const inputClass =
 const labelClass =
   "block text-xs font-semibold uppercase tracking-wider text-warmgrey mb-2";
 
+const WEEK_DAYS = [
+  { value: 1, label: "Mon" },
+  { value: 2, label: "Tue" },
+  { value: 3, label: "Wed" },
+  { value: 4, label: "Thu" },
+  { value: 5, label: "Fri" },
+  { value: 6, label: "Sat" },
+  { value: 0, label: "Sun" },
+];
+
 const PasswordRequirements = ({ password }) => {
   const reqs = getPasswordRequirements(password);
 
   return (
     <div className="mt-3 space-y-1.5 rounded-xl border border-rosegold-100 bg-rosegold-50/50 p-3.5 text-xs">
       <p className="font-semibold text-warmgrey">Password Strength Rules:</p>
-      <div className="grid gap-1.5 sm:grid-cols-2">
+      <div
+        className="grid gap-1.5"
+        style={{
+          gridTemplateColumns:
+            "repeat(auto-fit, minmax(min(100%, 15rem), 1fr))",
+        }}
+      >
         {reqs.map((r, i) => (
           <div
             key={i}
-            className={`flex items-center gap-1.5 ${r.valid ? "text-emerald-700 font-medium" : "text-warmgrey/70"}`}
+            className={`flex min-w-0 items-start gap-1.5 ${r.valid ? "text-emerald-700 font-medium" : "text-warmgrey/70"}`}
           >
             <span
-              className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] ${r.valid ? "bg-emerald-100 text-emerald-700 font-bold" : "bg-rosegold-100 text-warmgrey"}`}
+              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] ${r.valid ? "bg-emerald-100 text-emerald-700 font-bold" : "bg-rosegold-100 text-warmgrey"}`}
             >
               {r.valid ? "✓" : "•"}
             </span>
-            <span>{r.label}</span>
+            <span className="min-w-0 break-words leading-relaxed">{r.label}</span>
           </div>
         ))}
       </div>
@@ -99,6 +115,7 @@ export default function AdminDashboard() {
   const [activeSection, setActiveSection] = useState("overview");
   const [settingsTab, setSettingsTab] = useState("security");
   const [expandedBookingId, setExpandedBookingId] = useState(null);
+  const [bookingCategory, setBookingCategory] = useState("upcoming");
 
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
@@ -147,6 +164,8 @@ export default function AdminDashboard() {
   // Audit Logs State
   const [auditLogs, setAuditLogs] = useState([]);
   const [loadingAudit, setLoadingAudit] = useState(false);
+  const [auditQuery, setAuditQuery] = useState("");
+  const [auditCategory, setAuditCategory] = useState("all");
 
   const fetchAuditLogs = async () => {
     setLoadingAudit(true);
@@ -181,6 +200,17 @@ export default function AdminDashboard() {
   const [slotDate, setSlotDate] = useState(null);
   const [newSlot, setNewSlot] = useState({ startTime: "", endTime: "" });
   const [slotStatus, setSlotStatus] = useState("");
+  const [scheduleStatus, setScheduleStatus] = useState("");
+  const [generatingSchedule, setGeneratingSchedule] = useState(false);
+  const [scheduleForm, setScheduleForm] = useState({
+    dateFrom: null,
+    dateTo: null,
+    daysOfWeek: [1, 2, 3, 4, 5, 6],
+    startTime: "09:30",
+    endTime: "19:30",
+    slotDurationMinutes: 90,
+    bufferMinutes: 15,
+  });
   const [viewReceiptBooking, setViewReceiptBooking] = useState(null);
 
   const [newService, setNewService] = useState({
@@ -229,7 +259,7 @@ export default function AdminDashboard() {
 
   const loadSlots = () => {
     api
-      .get("/slots")
+      .get("/slots/admin")
       .then((res) => setSlots(res.data))
       .catch(() => setSlots([]));
   };
@@ -259,6 +289,18 @@ export default function AdminDashboard() {
       loadAdmins();
     }
   }, [isSuperAdmin]);
+
+  useEffect(() => {
+    const refreshBookings = () => {
+      if (document.visibilityState === "visible") loadBookings();
+    };
+    const interval = window.setInterval(refreshBookings, 30000);
+    document.addEventListener("visibilitychange", refreshBookings);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refreshBookings);
+    };
+  }, []);
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
@@ -326,6 +368,38 @@ export default function AdminDashboard() {
       loadSlots();
     } catch (err) {
       setSlotStatus(err.response?.data?.message || "Error adding slot.");
+    }
+  };
+
+  const toggleScheduleDay = (day) => {
+    setScheduleForm((previous) => ({
+      ...previous,
+      daysOfWeek: previous.daysOfWeek.includes(day)
+        ? previous.daysOfWeek.filter((value) => value !== day)
+        : [...previous.daysOfWeek, day],
+    }));
+  };
+
+  const handleGenerateSchedule = async (event) => {
+    event.preventDefault();
+    setScheduleStatus("");
+    setGeneratingSchedule(true);
+    try {
+      const response = await api.post("/slots/generate", {
+        ...scheduleForm,
+        dateFrom: formatLocalDate(scheduleForm.dateFrom),
+        dateTo: formatLocalDate(scheduleForm.dateTo),
+        slotDurationMinutes: Number(scheduleForm.slotDurationMinutes),
+        bufferMinutes: Number(scheduleForm.bufferMinutes),
+      });
+      setScheduleStatus(
+        `${response.data.message} ${response.data.skipped || 0} existing slots were kept.`,
+      );
+      loadSlots();
+    } catch (error) {
+      setScheduleStatus(error.response?.data?.message || "Unable to generate the schedule.");
+    } finally {
+      setGeneratingSchedule(false);
     }
   };
 
@@ -564,12 +638,35 @@ export default function AdminDashboard() {
     { label: "Open Slots", value: slots.filter((s) => !s.isBooked).length, icon: CalendarDays },
   ];
 
-  const pendingBookings = bookings.filter(
-    (booking) => !["completed", "no-show"].includes(booking.status),
+  const pendingBookings = bookings.filter((booking) =>
+    ["pending", "confirmed"].includes(booking.status),
   );
   const completedBookings = bookings.filter((booking) =>
     ["completed", "no-show"].includes(booking.status),
   );
+  const cancelledBookings = bookings.filter((booking) => booking.status === "cancelled");
+  const bookingCategories = [
+    { id: "upcoming", label: "Upcoming", description: "Pending and confirmed", bookings: pendingBookings },
+    { id: "history", label: "Completed", description: "Completed and missed", bookings: completedBookings },
+    { id: "cancelled", label: "Cancelled", description: "Customer and admin cancellations", bookings: cancelledBookings },
+  ];
+  const selectedBookingCategory = bookingCategories.find((category) => category.id === bookingCategory) || bookingCategories[0];
+  const agendaByDate = bookings
+    .filter((booking) =>
+      ["pending", "confirmed"].includes(booking.status)
+      && booking.slot?.date
+      && new Date(booking.slot.date).getTime() >= new Date().setHours(0, 0, 0, 0),
+    )
+    .sort((a, b) => {
+      const dateDifference = new Date(a.slot.date) - new Date(b.slot.date);
+      return dateDifference || String(a.slot.startTime).localeCompare(String(b.slot.startTime));
+    })
+    .slice(0, 24)
+    .reduce((groups, booking) => {
+      const key = booking.slot.date.split("T")[0];
+      groups[key] = [...(groups[key] || []), booking];
+      return groups;
+    }, {});
   const monthlyTrend = (analyticsData?.byMonth || []).map((item) => ({
     month: item._id,
     bookings: item.count,
@@ -596,6 +693,21 @@ export default function AdminDashboard() {
   const statusDonut = Object.entries(statusCounts)
     .filter(([, v]) => v > 0)
     .map(([name, value]) => ({ name, value }));
+
+  const getAuditCategory = (action = "") => {
+    if (action.startsWith("LOGIN") || action.includes("PASSWORD") || action.includes("2FA")) return "security";
+    if (action.startsWith("BOOKING")) return "bookings";
+    if (action.startsWith("SERVICE") || action.startsWith("SLOT")) return "studio";
+    if (action.startsWith("ADMIN")) return "admins";
+    return "system";
+  };
+  const filteredAuditLogs = auditLogs.filter((log) => {
+    const categoryMatches = auditCategory === "all" || getAuditCategory(log.action) === auditCategory;
+    const haystack = `${log.adminUsername} ${log.action} ${log.details} ${log.ipAddress}`.toLowerCase();
+    return categoryMatches && haystack.includes(auditQuery.trim().toLowerCase());
+  });
+  const failedAuditCount = auditLogs.filter((log) => log.action.includes("FAILED")).length;
+  const securityAuditCount = auditLogs.filter((log) => getAuditCategory(log.action) === "security").length;
 
   // Busiest day-of-week (derived from slot.date)
   const DOW_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -650,6 +762,12 @@ export default function AdminDashboard() {
       : []),
     { id: "settings", label: "Settings", icon: Settings },
   ];
+  const settingsSidebarItems = [
+    { id: "security", label: "Security", icon: Shield },
+    { id: "audit", label: "Audit Activity", icon: ClipboardList },
+    { id: "studio", label: "Studio Profile", icon: Store },
+    { id: "preferences", label: "Preferences", icon: Globe },
+  ];
 
   const renderSection = () => {
     switch (activeSection) {
@@ -661,7 +779,7 @@ export default function AdminDashboard() {
             transition={{ duration: 0.4 }}
             className="space-y-6"
           >
-            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-4 shadow-sm backdrop-blur sm:p-7">
               <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Studio Catalog</p>
               <h2 className="mt-1 font-display text-xl text-ink">Add New Service</h2>
               <form
@@ -781,7 +899,7 @@ export default function AdminDashboard() {
               )}
             </div>
 
-            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-4 shadow-sm backdrop-blur sm:p-7">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Studio Catalog</p>
@@ -1036,6 +1154,82 @@ export default function AdminDashboard() {
               )}
             </div>
 
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-4 shadow-sm backdrop-blur sm:p-7">
+              <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Advanced Availability</p>
+              <h2 className="mt-1 font-display text-xl text-ink">Generate a Recurring Schedule</h2>
+              <p className="mt-2 max-w-3xl text-sm leading-relaxed text-warmgrey">
+                Create several weeks of availability at once. Existing and booked slots are preserved automatically.
+              </p>
+
+              <form onSubmit={handleGenerateSchedule} className="mt-5 space-y-5">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <label className={labelClass}>From Date</label>
+                    <DatePicker
+                      selected={scheduleForm.dateFrom}
+                      onChange={(date) => setScheduleForm({ ...scheduleForm, dateFrom: date })}
+                      minDate={new Date()}
+                      placeholderText="Select start date"
+                      className={inputClass}
+                      wrapperClassName="w-full max-w-full min-w-0"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>To Date</label>
+                    <DatePicker
+                      selected={scheduleForm.dateTo}
+                      onChange={(date) => setScheduleForm({ ...scheduleForm, dateTo: date })}
+                      minDate={scheduleForm.dateFrom || new Date()}
+                      placeholderText="Select end date"
+                      className={inputClass}
+                      wrapperClassName="w-full max-w-full min-w-0"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Opening Time</label>
+                    <input type="time" value={scheduleForm.startTime} onChange={(event) => setScheduleForm({ ...scheduleForm, startTime: event.target.value })} className={inputClass} required />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Closing Time</label>
+                    <input type="time" value={scheduleForm.endTime} onChange={(event) => setScheduleForm({ ...scheduleForm, endTime: event.target.value })} className={inputClass} required />
+                  </div>
+                  <div>
+                    <label className={labelClass}>Appointment Duration</label>
+                    <select value={scheduleForm.slotDurationMinutes} onChange={(event) => setScheduleForm({ ...scheduleForm, slotDurationMinutes: event.target.value })} className={inputClass}>
+                      {[30, 45, 60, 75, 90, 120, 150, 180].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelClass}>Buffer Between Clients</label>
+                    <select value={scheduleForm.bufferMinutes} onChange={(event) => setScheduleForm({ ...scheduleForm, bufferMinutes: event.target.value })} className={inputClass}>
+                      {[0, 10, 15, 20, 30, 45, 60].map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className={labelClass}>Operating Days</label>
+                  <div className="flex flex-wrap gap-2">
+                    {WEEK_DAYS.map((day) => {
+                      const selected = scheduleForm.daysOfWeek.includes(day.value);
+                      return (
+                        <button key={day.value} type="button" aria-pressed={selected} onClick={() => toggleScheduleDay(day.value)} className={`min-h-10 min-w-12 rounded-full border px-3 py-2 text-xs font-semibold transition ${selected ? "border-wine bg-wine text-white" : "border-rosegold-200 bg-white text-warmgrey hover:border-wine hover:text-wine"}`}>
+                          {day.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {scheduleStatus && <p className="rounded-xl border border-rosegold-200 bg-rosegold-50 p-3 text-sm text-warmgrey">{scheduleStatus}</p>}
+                <button type="submit" disabled={generatingSchedule || scheduleForm.daysOfWeek.length === 0} className="w-full rounded-full bg-wine px-6 py-3 text-sm font-medium text-white transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">
+                  {generatingSchedule ? "Generating Schedule…" : "Generate Available Slots"}
+                </button>
+              </form>
+            </div>
+
             <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
               <div className="flex items-center justify-between">
                 <div>
@@ -1176,230 +1370,165 @@ export default function AdminDashboard() {
             transition={{ duration: 0.4 }}
             className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Appointment Management</p>
                 <h2 className="mt-1 font-display text-xl text-ink">Bookings</h2>
               </div>
-              <span className="rounded-full bg-wine/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-wine">
-                {bookings.length} total
-              </span>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={loadBookings} className="min-h-9 rounded-full border border-rosegold-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-wine transition hover:bg-rosegold-50">
+                  Refresh
+                </button>
+                <span className="rounded-full bg-wine/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-wine">
+                  {bookings.length} total
+                </span>
+              </div>
             </div>
 
-            <div className="mt-6 grid gap-6 lg:grid-cols-2">
-              <div>
-                <div className="mb-3 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold uppercase tracking-wide text-warmgrey">
-                    Pending
-                  </h3>
-                  <span className="text-sm text-warmgrey">
-                    {pendingBookings.length}
-                  </span>
+            <div className="mt-6 rounded-2xl border border-rosegold-200 bg-rosegold-50/50 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-wine">Upcoming Agenda</p>
+                  <h3 className="mt-1 font-display text-lg text-ink">Next Appointments by Date</h3>
                 </div>
-                <div className="space-y-3">
-                  {pendingBookings.length === 0 && (
-                    <p className="rounded-xl border border-dashed border-rosegold-200 p-4 text-sm text-warmgrey">
-                      No pending bookings.
-                    </p>
-                  )}
-                  {pendingBookings.map((booking) => {
-                    const isExpanded = expandedBookingId === booking._id;
-                    return (
-                      <div
-                        key={booking._id}
-                        className="rounded-xl border border-rosegold-100 bg-white/80 p-4"
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedBookingId(
-                              isExpanded ? null : booking._id,
-                            )
-                          }
-                          className="w-full text-left"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <p className="font-medium text-ink">
-                                {booking.customerName}
-                              </p>
-                              <p className="text-sm text-warmgrey">
-                                {booking.service?.name?.en}
-                              </p>
-                            </div>
-                            <span className="rounded-full bg-rosegold-50 px-3 py-1 text-[11px] uppercase tracking-wide text-warmgrey">
-                              {getBookingLabel(booking.status)}
-                            </span>
-                          </div>
-                          <p className="mt-2 text-sm text-warmgrey">
-                            {booking.slot?.date?.split("T")[0]} •{" "}
-                            {booking.slot?.startTime}
-                          </p>
-                        </button>
-
-                        {isExpanded && (
-                          <div className="mt-4 space-y-3 rounded-2xl border border-rosegold-200 bg-rosegold-50/80 p-4">
-                            <div className="flex flex-col sm:flex-row gap-6 text-sm text-warmgrey">
-                              <div className="flex-1 min-w-0 space-y-1">
-                                <p className="font-semibold text-ink uppercase tracking-wider text-[11px]">Contact Details</p>
-                                <p className="break-all text-xs text-warmgrey">{booking.customerEmail}</p>
-                                <p className="text-xs text-warmgrey font-medium">{booking.customerPhone}</p>
-                              </div>
-                              <div className="flex-1 min-w-0 space-y-1">
-                                <p className="font-semibold text-ink uppercase tracking-wider text-[11px]">
-                                  Appointment Details
-                                </p>
-                                <p className="text-xs text-warmgrey font-medium">{booking.service?.name?.en || booking.service?.name?.it || "Beauty Treatment"}</p>
-                                <p className="text-xs text-warmgrey">
-                                  {booking.slot?.date?.split("T")[0]} at{" "}
-                                  {booking.slot?.startTime}
-                                </p>
-                              </div>
-                            </div>
-                            <div className="flex flex-wrap gap-2">
-                              <button
-                                onClick={() => setViewReceiptBooking(booking)}
-                                className="rounded-full border border-rosegold-200 bg-white px-3 py-1.5 text-sm font-medium text-ink transition hover:border-wine hover:text-wine flex items-center gap-1.5 shadow-xs"
-                              >
-                                <FileText size={14} /> View Receipt
-                              </button>
-                              {booking.customerPhone && (
-                                <a
-                                  href={`https://wa.me/${booking.customerPhone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(
-                                    `Hi ${booking.customerName}, this is a friendly reminder for your ${booking.service?.name?.en || 'beauty'} appointment at Sister Beauty on ${booking.slot?.date?.split("T")[0]} at ${booking.slot?.startTime}.`
-                                  )}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="rounded-full bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-emerald-700 shadow-xs"
-                                >
-                                  WhatsApp Reminder
-                                </a>
-                              )}
-                              <button
-                                onClick={() =>
-                                  handleUpdateBookingStatus(
-                                    booking._id,
-                                    "completed",
-                                  )
-                                }
-                                className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-sm text-emerald-700 transition hover:bg-emerald-100"
-                              >
-                                <span className="flex items-center gap-1.5">
-                                  <CheckCircle2 size={14} /> Mark completed
-                                </span>
-                              </button>
-                              <button
-                                onClick={() =>
-                                  handleUpdateBookingStatus(
-                                    booking._id,
-                                    "no-show",
-                                  )
-                                }
-                                className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm text-amber-700 transition hover:bg-amber-100"
-                              >
-                                <span className="flex items-center gap-1.5">
-                                  <AlertCircle size={14} /> Mark as missed
-                                </span>
-                              </button>
-                              <button
-                                onClick={() =>
-                                  handleUpdateBookingStatus(
-                                    booking._id,
-                                    "cancelled",
-                                  )
-                                }
-                                className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-sm text-rose-700 transition hover:bg-rose-100"
-                              >
-                                <span className="flex items-center gap-1.5">
-                                  <Trash2 size={14} /> Cancel Booking
-                                </span>
-                              </button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                <span className="text-xs text-warmgrey">Europe/Rome studio time</span>
               </div>
 
-              <div>
-                <div className="mb-3 flex items-center justify-between">
-                  <h3 className="text-sm font-semibold uppercase tracking-wide text-warmgrey">
-                    Completed
-                  </h3>
-                  <span className="text-sm text-warmgrey">
-                    {completedBookings.length}
-                  </span>
-                </div>
-                <div className="space-y-3">
-                  {completedBookings.length === 0 && (
-                    <p className="rounded-xl border border-dashed border-rosegold-200 p-4 text-sm text-warmgrey">
-                      No completed or missed bookings yet.
-                    </p>
-                  )}
-                  {completedBookings.map((booking) => {
-                    const isExpanded = expandedBookingId === booking._id;
-                    return (
-                      <div
-                        key={booking._id}
-                        className="rounded-xl border border-rosegold-100 bg-white/80 p-4"
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedBookingId(
-                              isExpanded ? null : booking._id,
-                            )
-                          }
-                          className="w-full text-left"
-                        >
-                          <div className="flex items-start justify-between gap-3">
-                            <div>
-                              <p className="font-medium text-ink">
-                                {booking.customerName}
-                              </p>
-                              <p className="text-sm text-warmgrey">
-                                {booking.service?.name?.en}
-                              </p>
-                            </div>
-                            <span
-                              className={`rounded-full px-3 py-1 text-[11px] uppercase tracking-wide ${booking.status === "no-show" ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}
-                            >
-                              {getBookingLabel(booking.status)}
-                            </span>
-                          </div>
-                          <p className="mt-2 text-sm text-warmgrey">
-                            {booking.slot?.date?.split("T")[0]} •{" "}
-                            {booking.slot?.startTime}
-                          </p>
-                        </button>
-
-                        {isExpanded && (
-                          <div className="mt-4 space-y-3 rounded-2xl border border-rosegold-200 bg-rosegold-50/80 p-4">
-                            <div className="grid gap-2 text-sm text-warmgrey sm:grid-cols-2">
-                              <div>
-                                <p className="font-medium text-ink">Contact</p>
-                                <p>{booking.customerEmail}</p>
-                                <p>{booking.customerPhone}</p>
-                              </div>
-                              <div>
-                                <p className="font-medium text-ink">
-                                  Appointment
-                                </p>
-                                <p>{booking.service?.name?.en}</p>
-                                <p>
-                                  {booking.slot?.date?.split("T")[0]} at{" "}
-                                  {booking.slot?.startTime}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                        )}
+              {Object.keys(agendaByDate).length === 0 ? (
+                <p className="mt-4 rounded-xl border border-dashed border-rosegold-200 bg-white/70 p-4 text-sm text-warmgrey">
+                  No upcoming appointments are currently scheduled.
+                </p>
+              ) : (
+                <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {Object.entries(agendaByDate).map(([date, dateBookings]) => (
+                    <div key={date} className="min-w-0 rounded-xl border border-rosegold-100 bg-white/90 p-4">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-wine">
+                        {new Intl.DateTimeFormat("en-GB", {
+                          weekday: "short",
+                          day: "2-digit",
+                          month: "short",
+                          timeZone: "Europe/Rome",
+                        }).format(new Date(`${date}T12:00:00Z`))}
+                      </p>
+                      <div className="mt-3 space-y-2">
+                        {dateBookings.map((booking) => (
+                          <button
+                            key={booking._id}
+                            type="button"
+                            onClick={() => setExpandedBookingId(booking._id)}
+                            className="flex w-full min-w-0 items-center justify-between gap-3 rounded-lg bg-rosegold-50/70 px-3 py-2 text-left transition hover:bg-rosegold-100"
+                          >
+                            <span className="min-w-0 truncate text-xs font-medium text-ink">{booking.customerName}</span>
+                            <span className="shrink-0 text-xs font-semibold text-wine">{booking.slot.startTime}</span>
+                          </button>
+                        ))}
                       </div>
-                    );
-                  })}
+                    </div>
+                  ))}
                 </div>
+              )}
+            </div>
+
+            <div className="mt-6">
+              <div className="grid gap-2 sm:grid-cols-3" role="tablist" aria-label="Booking categories">
+                {bookingCategories.map((category) => {
+                  const selected = bookingCategory === category.id;
+                  return (
+                    <button
+                      key={category.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => {
+                        setBookingCategory(category.id);
+                        setExpandedBookingId(null);
+                      }}
+                      className={`flex min-h-[72px] items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition sm:block lg:flex ${selected ? "border-wine bg-wine text-white shadow-md" : "border-rosegold-200 bg-white/80 text-ink hover:border-wine/50 hover:bg-white"}`}
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold">{category.label}</span>
+                        <span className={`mt-0.5 block text-[11px] leading-snug ${selected ? "text-white/70" : "text-warmgrey"}`}>{category.description}</span>
+                      </span>
+                      <span className={`flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full px-2 text-xs font-bold sm:mt-2 lg:mt-0 ${selected ? "bg-white/15 text-white" : "bg-rosegold-50 text-wine"}`}>{category.bookings.length}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 rounded-2xl border border-rosegold-200 bg-white/55 p-3 sm:p-4">
+                <div className="mb-4 flex flex-wrap items-end justify-between gap-2 px-1">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-wine">{selectedBookingCategory.label}</p>
+                    <p className="mt-1 text-xs text-warmgrey">{selectedBookingCategory.description}</p>
+                  </div>
+                  <span className="text-xs font-medium text-warmgrey">{selectedBookingCategory.bookings.length} records</span>
+                </div>
+
+                {selectedBookingCategory.bookings.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-rosegold-200 bg-white/70 px-4 py-10 text-center text-sm text-warmgrey">No bookings in this category.</div>
+                ) : (
+                  <div className="grid gap-3 xl:grid-cols-2">
+                    {selectedBookingCategory.bookings.map((booking) => {
+                      const isExpanded = expandedBookingId === booking._id;
+                      const statusTone = booking.status === "cancelled"
+                        ? "bg-slate-100 text-slate-600"
+                        : booking.status === "no-show"
+                          ? "bg-amber-100 text-amber-800"
+                          : booking.status === "completed"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : booking.status === "confirmed"
+                              ? "bg-sky-100 text-sky-800"
+                              : "bg-rosegold-100 text-wine";
+                      return (
+                        <article key={booking._id} className={`min-w-0 rounded-2xl border bg-white p-4 shadow-xs transition ${isExpanded ? "border-wine/40 ring-2 ring-wine/5 xl:col-span-2" : "border-rosegold-100"}`}>
+                          <button type="button" onClick={() => setExpandedBookingId(isExpanded ? null : booking._id)} className="w-full min-w-0 text-left" aria-expanded={isExpanded}>
+                            <div className="flex min-w-0 items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold text-ink">{booking.customerName}</p>
+                                <p className="mt-0.5 truncate text-xs text-warmgrey">{booking.service?.name?.en || booking.service?.name?.it || "Beauty Treatment"}</p>
+                              </div>
+                              <span className={`shrink-0 rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide ${statusTone}`}>{getBookingLabel(booking.status)}</span>
+                            </div>
+                            <div className="mt-3 grid grid-cols-2 gap-2 border-t border-rosegold-100 pt-3 text-xs">
+                              <span className="min-w-0 truncate text-warmgrey">{booking.slot?.date?.split("T")[0] || "Date unavailable"}</span>
+                              <span className="text-right font-semibold text-ink">{booking.slot?.startTime || "—"}</span>
+                            </div>
+                          </button>
+
+                          {isExpanded && (
+                            <div className="mt-4 border-t border-rosegold-100 pt-4">
+                              <div className="grid gap-3 sm:grid-cols-2">
+                                <div className="min-w-0 rounded-xl bg-rosegold-50/50 p-3.5">
+                                  <p className="text-[10px] font-semibold uppercase tracking-wider text-warmgrey">Customer</p>
+                                  <p className="mt-2 break-all text-xs text-ink">{booking.customerEmail}</p>
+                                  <p className="mt-1 text-xs text-ink">{booking.customerPhone}</p>
+                                </div>
+                                <div className="min-w-0 rounded-xl bg-rosegold-50/50 p-3.5">
+                                  <p className="text-[10px] font-semibold uppercase tracking-wider text-warmgrey">Appointment</p>
+                                  <p className="mt-2 text-xs font-medium text-ink">{booking.service?.name?.en || booking.service?.name?.it || "Beauty Treatment"}</p>
+                                  <p className="mt-1 text-xs text-warmgrey">{booking.slot?.date?.split("T")[0]} at {booking.slot?.startTime}</p>
+                                </div>
+                              </div>
+                              <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                                <button onClick={() => setViewReceiptBooking(booking)} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-rosegold-200 bg-white px-3 py-2 text-xs font-semibold text-ink transition hover:border-wine hover:text-wine"><FileText size={14} /> View receipt</button>
+                                {bookingCategory === "upcoming" && booking.customerPhone && (
+                                  <a href={`https://wa.me/${booking.customerPhone.replace(/[^0-9]/g, "")}?text=${encodeURIComponent(`Hi ${booking.customerName}, this is a friendly reminder for your ${booking.service?.name?.en || "beauty"} appointment at Sister Beauty on ${booking.slot?.date?.split("T")[0]} at ${booking.slot?.startTime}.`)}`} target="_blank" rel="noopener noreferrer" className="flex min-h-11 w-full items-center justify-center rounded-xl bg-emerald-600 px-3 py-2 text-center text-xs font-semibold text-white transition hover:bg-emerald-700">WhatsApp reminder</a>
+                                )}
+                                {bookingCategory === "upcoming" && (
+                                  <>
+                                    <button onClick={() => handleUpdateBookingStatus(booking._id, "completed")} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100"><CheckCircle2 size={14} /> Mark completed</button>
+                                    <button onClick={() => handleUpdateBookingStatus(booking._id, "no-show")} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-100"><AlertCircle size={14} /> Mark missed</button>
+                                    <button onClick={() => handleUpdateBookingStatus(booking._id, "cancelled")} className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"><Trash2 size={14} /> Cancel booking</button>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           </motion.div>
@@ -1664,7 +1793,7 @@ export default function AdminDashboard() {
             transition={{ duration: 0.4 }}
             className="space-y-6"
           >
-            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-4 shadow-sm backdrop-blur sm:p-7">
               <div className="flex items-center gap-3 border-b border-rosegold-100 pb-5">
                 <div className="rounded-full bg-wine/10 p-2.5 text-wine">
                   <Settings size={22} />
@@ -1676,36 +1805,6 @@ export default function AdminDashboard() {
                     Configure security, studio profile, and system preferences
                   </p>
                 </div>
-              </div>
-
-              {/* Grouped Settings Sub-Navigation Tabs */}
-              <div className="mt-6 flex flex-wrap gap-2 border-b border-rosegold-100 pb-4">
-                {[
-                  { id: "security", label: "Security & Password", icon: Shield },
-                  { id: "audit", label: "Security Audit Logs", icon: ClipboardList },
-                  { id: "studio", label: "Studio Info", icon: Store },
-                  { id: "preferences", label: "Preferences", icon: Globe },
-                ].map((tab) => {
-                  const Icon = tab.icon;
-                  const isActive = settingsTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => {
-                        setSettingsTab(tab.id);
-                        if (tab.id === "audit") fetchAuditLogs();
-                      }}
-                      className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition ${
-                        isActive
-                          ? "bg-wine text-white shadow-sm"
-                          : "bg-white/80 text-warmgrey hover:bg-rosegold-50 hover:text-ink border border-rosegold-100"
-                      }`}
-                    >
-                      <Icon size={16} />
-                      <span>{tab.label}</span>
-                    </button>
-                  );
-                })}
               </div>
 
               {/* Group 1: Security & Password */}
@@ -1840,7 +1939,7 @@ export default function AdminDashboard() {
 
                   {/* Two-Factor Authenticator (2FA) Setup Card for Logged-In Admin */}
                   <div className="overflow-hidden rounded-xl border border-rosegold-100 bg-white/90 p-4 shadow-xs space-y-4 sm:p-6">
-                    <div className="flex flex-col items-stretch gap-3 border-b border-rosegold-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="mx-auto flex w-full max-w-5xl flex-col items-stretch gap-3 border-b border-rosegold-100 pb-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="flex min-w-0 items-center gap-2">
                         <Smartphone size={18} className="text-wine" />
                         <h3 className="font-display text-lg leading-snug text-ink">Two-Factor Authenticator (2FA) Setup</h3>
@@ -1857,24 +1956,24 @@ export default function AdminDashboard() {
                       </button>
                     </div>
 
-                    <p className="text-xs text-warmgrey leading-relaxed">
+                    <p className="mx-auto w-full max-w-5xl text-xs leading-relaxed text-warmgrey">
                       Pair your device with any standard <strong>Authenticator App</strong> (Google Authenticator, Authy, 1Password, Bitwarden, etc.). Your 2FA secret key is private and allows you to reset your password if you ever forget it.
                     </p>
 
                     {show2FAQR && twoFactorData && (
-                      <div className="flex w-full min-w-0 animate-in flex-col items-stretch gap-5 overflow-hidden rounded-2xl border border-rosegold-200 bg-rosegold-50/50 p-4 fade-in duration-200 sm:flex-row sm:items-start sm:gap-6 sm:p-5">
-                        <div className="mx-auto w-full max-w-44 shrink-0 rounded-xl border border-rosegold-200 bg-white p-2.5 shadow-xs sm:mx-0 sm:w-auto">
-                          <img src={twoFactorData.qrCodeDataUrl} alt="2FA Authenticator QR Code" className="aspect-square h-auto w-full object-contain sm:h-36 sm:w-36" />
+                      <div className="mx-auto grid w-full max-w-4xl min-w-0 animate-in grid-cols-1 items-start gap-5 overflow-hidden rounded-2xl border border-rosegold-200 bg-rosegold-50/50 p-4 fade-in duration-200 sm:p-5 md:grid-cols-[10rem_minmax(0,1fr)] md:gap-6">
+                        <div className="mx-auto w-full max-w-44 rounded-xl border border-rosegold-200 bg-white p-2.5 shadow-xs md:max-w-none">
+                          <img src={twoFactorData.qrCodeDataUrl} alt="2FA Authenticator QR Code" className="aspect-square h-auto w-full object-contain" />
                         </div>
-                        <div className="min-w-0 w-full space-y-2 text-center sm:text-left">
+                        <div className="w-full min-w-0 space-y-2 text-center md:text-left">
                           <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800 uppercase tracking-wider">
                             ✓ Ready to Scan
                           </span>
                           <h4 className="break-words text-sm font-bold leading-snug text-ink">Scan QR Code into your Authenticator App</h4>
-                          <p className="mx-auto max-w-sm break-words text-xs leading-relaxed text-warmgrey sm:mx-0">
+                          <p className="mx-auto max-w-xl break-words text-xs leading-relaxed text-warmgrey md:mx-0">
                             Scan this QR code with your Authenticator App. If you cannot scan it, type the manual setup key below into your app.
                           </p>
-                          <div className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-stretch gap-2 pt-1">
+                          <div className="grid w-full max-w-2xl min-w-0 grid-cols-[minmax(0,1fr)_auto] items-stretch gap-2 pt-1">
                             <code className="min-w-0 break-all whitespace-normal rounded-lg border border-rosegold-200 bg-white px-2.5 py-2 text-left font-mono text-[11px] font-bold leading-relaxed tracking-normal text-wine select-all sm:text-xs sm:tracking-wider">
                               {twoFactorData.secret}
                             </code>
@@ -1892,7 +1991,7 @@ export default function AdminDashboard() {
                             </button>
                           </div>
                           {!twoFactorData.twoFactorEnabled && (
-                            <div className="flex w-full flex-col gap-2 pt-2 sm:flex-row">
+                            <div className="flex w-full max-w-2xl flex-col gap-2 pt-2 sm:flex-row">
                               <input
                                 value={twoFactorCode}
                                 onChange={(event) => setTwoFactorCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -1954,71 +2053,97 @@ export default function AdminDashboard() {
 
               {/* Group 2: Security Audit Logs */}
               {settingsTab === "audit" && (
-                <div className="mt-6 rounded-xl border border-rosegold-100 bg-white/90 p-6 shadow-xs space-y-4">
-                  <div className="flex items-center justify-between border-b border-rosegold-100 pb-3">
-                    <div className="flex items-center gap-2">
-                      <ClipboardList size={18} className="text-wine" />
-                      <h3 className="font-display text-lg text-ink">Security Audit Logs</h3>
+                <div className="mx-auto mt-6 w-full max-w-[1280px] space-y-5">
+                  <div className="rounded-2xl border border-rosegold-100 bg-white/90 p-4 shadow-xs sm:p-6">
+                    <div className="flex flex-col gap-4 border-b border-rosegold-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex items-start gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-wine/10 text-wine">
+                          <ClipboardList size={19} />
+                        </span>
+                        <div>
+                          <h3 className="font-display text-lg text-ink">Audit Activity</h3>
+                          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-warmgrey">
+                            Review authentication, administrator, booking and studio changes. Records are retained for 90 days.
+                          </p>
+                        </div>
+                      </div>
+                      <button type="button" onClick={fetchAuditLogs} disabled={loadingAudit} className="min-h-10 rounded-xl border border-rosegold-200 bg-rosegold-50 px-4 py-2 text-xs font-semibold text-wine transition hover:bg-wine hover:text-white disabled:opacity-60">
+                        {loadingAudit ? "Refreshing…" : "Refresh activity"}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={fetchAuditLogs}
-                      className="rounded-full bg-rosegold-50 border border-rosegold-200 px-3.5 py-1.5 text-xs font-semibold text-wine hover:bg-wine hover:text-white transition"
-                    >
-                      {loadingAudit ? "Refreshing..." : "Refresh Audit Logs"}
-                    </button>
+
+                    <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                      {[
+                        { label: "Recorded events", value: auditLogs.length, tone: "text-wine" },
+                        { label: "Security events", value: securityAuditCount, tone: "text-amber-700" },
+                        { label: "Failed attempts", value: failedAuditCount, tone: "text-rose-700" },
+                      ].map((metric) => (
+                        <div key={metric.label} className="rounded-xl border border-rosegold-100 bg-rosegold-50/50 p-4">
+                          <p className="text-[10px] font-semibold uppercase tracking-wider text-warmgrey">{metric.label}</p>
+                          <p className={`mt-1 font-display text-2xl font-semibold ${metric.tone}`}>{metric.value}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="mt-5 grid gap-3 lg:grid-cols-[minmax(0,1fr)_220px]">
+                      <div>
+                        <label className={labelClass}>Search activity</label>
+                        <input value={auditQuery} onChange={(event) => setAuditQuery(event.target.value)} className={inputClass} placeholder="Search administrator, action, details or IP" />
+                      </div>
+                      <div>
+                        <label className={labelClass}>Category</label>
+                        <select value={auditCategory} onChange={(event) => setAuditCategory(event.target.value)} className={inputClass}>
+                          <option value="all">All activity</option>
+                          <option value="security">Authentication & security</option>
+                          <option value="bookings">Bookings</option>
+                          <option value="studio">Services & availability</option>
+                          <option value="admins">Administrator accounts</option>
+                          <option value="system">System</option>
+                        </select>
+                      </div>
+                    </div>
                   </div>
 
-                  <p className="text-xs text-warmgrey">
-                    Chronological audit record of administrative activity, logins, 2FA verifications, password resets, and studio data changes.
-                  </p>
-
                   {loadingAudit ? (
-                    <div className="py-8 text-center text-xs text-warmgrey">Loading security audit logs...</div>
-                  ) : auditLogs.length === 0 ? (
-                    <div className="py-8 text-center text-xs text-warmgrey">No audit logs recorded yet.</div>
+                    <div className="rounded-2xl border border-rosegold-100 bg-white py-12 text-center text-sm text-warmgrey">Loading audit activity…</div>
+                  ) : filteredAuditLogs.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-rosegold-200 bg-white/70 py-12 text-center text-sm text-warmgrey">No audit events match these filters.</div>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
-                        <thead>
-                          <tr className="border-b border-rosegold-100 bg-rosegold-50/50 text-[11px] uppercase tracking-wider text-warmgrey font-semibold">
-                            <th className="py-3 px-4">Timestamp</th>
-                            <th className="py-3 px-4">Admin</th>
-                            <th className="py-3 px-4">Action</th>
-                            <th className="py-3 px-4">Details</th>
-                            <th className="py-3 px-4">IP Address</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-rosegold-100/60">
-                          {auditLogs.map((log) => (
-                            <tr key={log._id} className="hover:bg-rosegold-50/30 transition">
-                              <td className="py-3 px-4 font-mono text-[11px] text-warmgrey whitespace-nowrap">
-                                {new Date(log.createdAt).toLocaleString()}
-                              </td>
-                              <td className="py-3 px-4 font-bold text-ink whitespace-nowrap">
-                                {log.adminUsername}
-                              </td>
-                              <td className="py-3 px-4 whitespace-nowrap">
-                                <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                                  log.action.includes("FAILED")
-                                    ? "bg-rose-100 text-rose-800"
-                                    : log.action.includes("SUCCESS") || log.action.includes("VERIFIED")
-                                    ? "bg-emerald-100 text-emerald-800"
-                                    : "bg-rosegold-100 text-wine"
-                                }`}>
-                                  {log.action}
-                                </span>
-                              </td>
-                              <td className="py-3 px-4 text-warmgrey max-w-xs truncate">
-                                {log.details || "-"}
-                              </td>
-                              <td className="py-3 px-4 font-mono text-[11px] text-warmgrey whitespace-nowrap">
-                                {log.ipAddress}
-                              </td>
+                    <div className="min-w-0 overflow-hidden rounded-2xl border border-rosegold-100 bg-white/90 shadow-xs">
+                      <p className="border-b border-rosegold-100 bg-rosegold-50/60 px-4 py-2 text-[10px] text-warmgrey sm:hidden">Swipe horizontally to view every column</p>
+                      <div className="max-w-full overflow-x-auto overscroll-x-contain">
+                        <table className="w-full min-w-[880px] table-fixed text-left text-xs">
+                          <colgroup>
+                            <col className="w-[16%]" />
+                            <col className="w-[13%]" />
+                            <col className="w-[19%]" />
+                            <col className="w-[32%]" />
+                            <col className="w-[20%]" />
+                          </colgroup>
+                          <thead className="bg-rosegold-50/70 text-[10px] font-semibold uppercase tracking-wider text-warmgrey">
+                            <tr>
+                              <th className="px-4 py-3">Time</th>
+                              <th className="px-4 py-3">Administrator</th>
+                              <th className="px-4 py-3">Action</th>
+                              <th className="px-4 py-3">Details</th>
+                              <th className="px-4 py-3">IP address</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody className="divide-y divide-rosegold-100">
+                            {filteredAuditLogs.map((log) => (
+                              <tr key={log._id} className="h-12 whitespace-nowrap transition hover:bg-rosegold-50/40">
+                                <td className="px-4 py-3 font-mono text-[10px] text-warmgrey">{new Date(log.createdAt).toLocaleString()}</td>
+                                <td className="truncate px-4 py-3 font-semibold text-ink" title={log.adminUsername}>{log.adminUsername}</td>
+                                <td className="px-4 py-3">
+                                  <span className={`inline-block max-w-full truncate rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-wide ${log.action.includes("FAILED") ? "bg-rose-100 text-rose-800" : log.action.includes("SUCCESS") || log.action.includes("VERIFIED") ? "bg-emerald-100 text-emerald-800" : "bg-rosegold-100 text-wine"}`} title={log.action.replaceAll("_", " ")}>{log.action.replaceAll("_", " ")}</span>
+                                </td>
+                                <td className="truncate px-4 py-3 text-warmgrey" title={log.details || "No additional details"}>{log.details || "No additional details"}</td>
+                                <td className="truncate px-4 py-3 font-mono text-[10px] text-warmgrey" title={log.ipAddress || "Unavailable"}>{log.ipAddress || "Unavailable"}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -2026,58 +2151,56 @@ export default function AdminDashboard() {
 
               {/* Group 3: Studio Profile Info */}
               {settingsTab === "studio" && (
-                <div className="mt-6 rounded-xl border border-rosegold-100 bg-white/90 p-6 shadow-xs space-y-4">
-                  <div className="flex items-center gap-2 border-b border-rosegold-100 pb-3 mb-2">
-                    <Store size={18} className="text-wine" />
-                    <h3 className="font-display text-lg text-ink">
-                      Studio Profile Details
-                    </h3>
+                <div className="mt-6 rounded-2xl border border-rosegold-100 bg-white/90 p-4 shadow-xs sm:p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-rosegold-100 pb-4">
+                    <div className="flex items-start gap-3">
+                      <span className="rounded-xl bg-wine/10 p-2.5 text-wine"><Store size={19} /></span>
+                      <div>
+                        <h3 className="font-display text-lg text-ink">Studio Profile</h3>
+                        <p className="mt-1 text-xs leading-relaxed text-warmgrey">Public identity and booking contact information used across the website.</p>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-rosegold-50 px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-wine">Site configuration</span>
                   </div>
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    <div>
-                      <label className={labelClass}>Studio Name</label>
-                      <input
-                        type="text"
-                        value={siteConfig.brandName}
-                        disabled
-                        className={inputClass + " bg-rosegold-50/50 text-warmgrey cursor-not-allowed"}
-                      />
-                    </div>
-                    <div>
-                      <label className={labelClass}>Booking Contact Email</label>
-                      <input
-                        type="text"
-                        value={siteConfig.email}
-                        disabled
-                        className={inputClass + " bg-rosegold-50/50 text-warmgrey cursor-not-allowed"}
-                      />
-                    </div>
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                    {[
+                      ["Studio name", siteConfig.brandName],
+                      ["Booking email", siteConfig.email],
+                      ["Telephone", siteConfig.phone],
+                      ["Studio address", siteConfig.address],
+                    ].map(([label, value]) => (
+                      <div key={label} className="min-w-0 rounded-xl border border-rosegold-100 bg-rosegold-50/30 p-4">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-warmgrey">{label}</p>
+                        <p className="mt-1.5 break-words text-sm font-medium leading-relaxed text-ink">{value}</p>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
 
               {/* Group 3: System Preferences */}
               {settingsTab === "preferences" && (
-                <div className="mt-6 rounded-xl border border-rosegold-100 bg-white/90 p-6 shadow-xs space-y-4">
-                  <div className="flex items-center gap-2 border-b border-rosegold-100 pb-3 mb-2">
-                    <Globe size={18} className="text-wine" />
-                    <h3 className="font-display text-lg text-ink">
-                      System Preferences
-                    </h3>
+                <div className="mt-6 rounded-2xl border border-rosegold-100 bg-white/90 p-4 shadow-xs sm:p-6">
+                  <div className="flex items-start gap-3 border-b border-rosegold-100 pb-4">
+                    <span className="rounded-xl bg-wine/10 p-2.5 text-wine"><Globe size={19} /></span>
+                    <div>
+                      <h3 className="font-display text-lg text-ink">Regional & Booking Preferences</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-warmgrey">A clear view of the defaults that control customer-facing dates, prices and communication.</p>
+                    </div>
                   </div>
-                  <div className="grid gap-5 sm:grid-cols-2">
-                    <div>
-                      <label className={labelClass}>Supported Languages</label>
-                      <p className="text-sm font-medium text-ink mt-2">
-                        English (EN) & Italian (IT)
-                      </p>
-                    </div>
-                    <div>
-                      <label className={labelClass}>Studio Currency</label>
-                      <p className="text-sm font-medium text-ink mt-2">
-                        EUR (€)
-                      </p>
-                    </div>
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    {[
+                      ["Languages", "English & Italian", "EN / IT"],
+                      ["Currency", "Euro", "EUR (€)"],
+                      ["Studio time zone", "Europe/Rome", "CET / CEST"],
+                      ["Customer reminders", "Automated email", "Enabled"],
+                    ].map(([label, value, detail]) => (
+                      <div key={label} className="rounded-xl border border-rosegold-100 bg-rosegold-50/30 p-4">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-warmgrey">{label}</p>
+                        <p className="mt-2 text-sm font-semibold text-ink">{value}</p>
+                        <p className="mt-1 text-[11px] text-warmgrey">{detail}</p>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
@@ -2093,15 +2216,15 @@ export default function AdminDashboard() {
             transition={{ duration: 0.4 }}
             className="space-y-6"
           >
-            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-4 shadow-sm backdrop-blur sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="rounded-full bg-wine/10 p-2.5 text-wine">
+                <div className="flex min-w-0 items-start gap-3 sm:items-center">
+                  <div className="shrink-0 rounded-full bg-wine/10 p-2.5 text-wine">
                     <ShieldCheck size={20} />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Access Control</p>
-                    <h2 className="mt-1 font-display text-xl text-ink">
+                    <h2 className="mt-1 break-words font-display text-xl text-ink">
                       Root User Admin Management
                     </h2>
                     <p className="text-xs text-warmgrey mt-0.5">
@@ -2109,12 +2232,12 @@ export default function AdminDashboard() {
                     </p>
                   </div>
                 </div>
-                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                <span className="self-start rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
                   Root Super Admin Access
                 </span>
               </div>
 
-              <form onSubmit={handleCreateAdmin} className="mt-6 max-w-lg space-y-4">
+              <form onSubmit={handleCreateAdmin} className="mt-6 w-full max-w-xl space-y-4">
                 <div>
                   <label className={labelClass}>New Admin Username</label>
                   <input
@@ -2166,24 +2289,24 @@ export default function AdminDashboard() {
 
                 <button
                   type="submit"
-                  className="rounded-full bg-wine px-6 py-3 text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-ink shadow-sm"
+                  className="w-full rounded-full bg-wine px-6 py-3 text-xs font-semibold uppercase tracking-wider text-white shadow-sm transition hover:bg-ink sm:w-auto"
                 >
                   Create Admin Account
                 </button>
               </form>
             </div>
 
-            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-7 shadow-sm backdrop-blur">
+            <div className="rounded-2xl border border-rosegold-200 bg-white/80 p-4 shadow-sm backdrop-blur sm:p-7">
               <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">Access Control</p>
               <h2 className="mt-1 font-display text-xl text-ink">Active Admin Accounts</h2>
               <div className="mt-4 space-y-3">
                 {adminList.map((adm) => (
                   <div
                     key={adm._id || adm.username}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-rosegold-100 bg-white/80 p-4"
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-rosegold-100 bg-white/80 p-4 sm:flex-row sm:items-center"
                   >
-                    <div>
-                      <p className="font-medium text-ink flex items-center gap-2">
+                    <div className="min-w-0">
+                      <p className="flex min-w-0 flex-wrap items-center gap-2 break-words font-medium text-ink">
                         {adm.username}
                         {adm.isSuperAdmin && (
                           <span className="rounded-full bg-wine/10 px-2.5 py-0.5 text-[11px] font-semibold text-wine">
@@ -2197,7 +2320,7 @@ export default function AdminDashboard() {
                     </div>
 
                     {!adm.isSuperAdmin && (
-                      <div className="flex items-center gap-2">
+                      <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
                         <button
                           type="button"
                           onClick={() => {
@@ -2205,14 +2328,14 @@ export default function AdminDashboard() {
                             setResetAdminPass("");
                             setResetAdminMsg("");
                           }}
-                          className="rounded-full border border-rosegold-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-wine transition hover:bg-wine hover:text-white shadow-xs"
+                          className="min-w-0 flex-1 rounded-full border border-rosegold-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-wine shadow-xs transition hover:bg-wine hover:text-white sm:flex-none"
                         >
                           Reset Password
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteAdminTarget(adm)}
-                          className="rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                          className="min-w-0 flex-1 rounded-full border border-rose-200 bg-rose-50 px-3.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 sm:flex-none"
                         >
                           Delete
                         </button>
@@ -2229,11 +2352,11 @@ export default function AdminDashboard() {
                   onClick={() => setResetTargetAdmin(null)}
                 >
                   <div
-                    className="max-h-[calc(100dvh-1.5rem)] w-full max-w-md overflow-y-auto rounded-3xl border border-rosegold-200 bg-white p-5 shadow-2xl space-y-4 sm:max-h-[calc(100dvh-2rem)] sm:p-6"
+                    className="max-h-[calc(100dvh-1.5rem)] w-full max-w-lg space-y-4 overflow-y-auto rounded-3xl border border-rosegold-200 bg-white p-4 shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:p-6"
                     onClick={(event) => event.stopPropagation()}
                   >
                     <div className="flex items-center justify-between border-b border-rosegold-100 pb-3">
-                      <h3 className="min-w-0 pr-3 font-display text-lg font-medium leading-snug text-ink">
+                      <h3 className="min-w-0 break-words pr-3 font-display text-lg font-medium leading-snug text-ink sm:text-xl">
                         Reset Password for "{resetTargetAdmin.username}"
                       </h3>
                       <button
@@ -2388,7 +2511,7 @@ export default function AdminDashboard() {
       )}
       <div className="mx-auto flex w-full max-w-[1920px] flex-col gap-6 md:flex-row md:items-start">
         <aside
-          className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col justify-between border-r border-rosegold-200 bg-white/95 p-6 shadow-xl backdrop-blur transition duration-300 md:sticky md:top-6 md:z-10 md:h-[calc(100vh-3rem)] md:w-56 lg:w-64 md:shrink-0 md:self-start md:translate-x-0 md:rounded-2xl md:border md:border-rosegold-200 md:bg-white/80 md:shadow-sm md:backdrop-blur ${
+          className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col justify-between overflow-y-auto border-r border-rosegold-200 bg-white/95 p-6 shadow-xl backdrop-blur transition duration-300 md:sticky md:top-6 md:z-10 md:h-[calc(100vh-3rem)] md:w-56 lg:w-64 md:shrink-0 md:self-start md:translate-x-0 md:rounded-2xl md:border md:border-rosegold-200 md:bg-white/80 md:shadow-sm md:backdrop-blur ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
           }`}
         >
@@ -2415,21 +2538,47 @@ export default function AdminDashboard() {
                 const Icon = item.icon;
                 const isActive = activeSection === item.id;
                 return (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      setActiveSection(item.id);
-                      setSidebarOpen(false);
-                    }}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${
-                      isActive
-                        ? "bg-wine text-white shadow-sm"
-                        : "text-warmgrey hover:bg-rosegold-50 hover:text-ink"
-                    }`}
-                  >
-                    <Icon size={16} />
-                    <span>{item.label}</span>
-                  </button>
+                  <div key={item.id}>
+                    <button
+                      onClick={() => {
+                        setActiveSection(item.id);
+                        if (item.id !== "settings") setSidebarOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm transition ${
+                        isActive
+                          ? item.id === "settings" ? "bg-rosegold-100 text-wine" : "bg-wine text-white shadow-sm"
+                          : "text-warmgrey hover:bg-rosegold-50 hover:text-ink"
+                      }`}
+                    >
+                      <Icon size={16} />
+                      <span className="flex-1">{item.label}</span>
+                      {item.id === "settings" && <ChevronRight size={14} className={`transition ${isActive ? "rotate-90" : ""}`} />}
+                    </button>
+
+                    {item.id === "settings" && isActive && (
+                      <div className="ml-5 mt-1.5 space-y-1 border-l border-rosegold-200 pl-2.5" aria-label="Settings sections">
+                        {settingsSidebarItems.map((subItem) => {
+                          const SubIcon = subItem.icon;
+                          const subActive = settingsTab === subItem.id;
+                          return (
+                            <button
+                              key={subItem.id}
+                              type="button"
+                              onClick={() => {
+                                setSettingsTab(subItem.id);
+                                setSidebarOpen(false);
+                                if (subItem.id === "audit") fetchAuditLogs();
+                              }}
+                              className={`flex min-h-9 w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition ${subActive ? "bg-wine text-white shadow-xs" : "text-warmgrey hover:bg-rosegold-50 hover:text-ink"}`}
+                            >
+                              <SubIcon size={13} className="shrink-0" />
+                              <span className="truncate">{subItem.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 );
               })}
             </div>

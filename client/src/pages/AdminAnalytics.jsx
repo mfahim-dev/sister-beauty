@@ -54,6 +54,20 @@ export default function AdminAnalytics() {
           </div>
         </div>
 
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            { label: "Completed revenue", value: `€${Number(data.estimatedCompletedRevenue || 0).toLocaleString("en-IE")}` },
+            { label: "Slot occupancy", value: `${data.occupancy?.rate || 0}%` },
+            { label: "Booked slots", value: `${data.occupancy?.bookedSlots || 0}/${data.occupancy?.totalSlots || 0}` },
+            { label: "Repeat customers", value: data.repeatCustomers || 0 },
+          ].map((metric) => (
+            <div key={metric.label} className="rounded-2xl border border-rosegold-200 bg-white/80 p-4 shadow-sm">
+              <p className="text-xs font-semibold uppercase tracking-wider text-warmgrey">{metric.label}</p>
+              <p className="mt-2 font-display text-2xl font-semibold text-wine">{metric.value}</p>
+            </div>
+          ))}
+        </div>
+
         <div className="mt-8 grid gap-6 xl:grid-cols-[1.25fr_0.75fr]">
           <div className="rounded-2xl border border-rosegold-200 bg-gradient-to-br from-white via-rosegold-50 to-white p-4">
             <div className="flex items-center justify-between">

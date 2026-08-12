@@ -68,6 +68,12 @@ export default function Booking() {
   const [lookupLoading, setLookupLoading] = useState(false);
   const [lookupStatus, setLookupStatus] = useState("");
   const [cancelStatus, setCancelStatus] = useState("");
+  const [rescheduleBooking, setRescheduleBooking] = useState(null);
+  const [rescheduleDate, setRescheduleDate] = useState(null);
+  const [rescheduleSlots, setRescheduleSlots] = useState([]);
+  const [rescheduleSlotId, setRescheduleSlotId] = useState("");
+  const [rescheduleLoading, setRescheduleLoading] = useState(false);
+  const [rescheduleStatus, setRescheduleStatus] = useState("");
   const [viewReceiptBooking, setViewReceiptBooking] = useState(null);
   const [confirmCancelBooking, setConfirmCancelBooking] = useState(null);
 
@@ -126,6 +132,31 @@ export default function Booking() {
       .catch(() => setSlots([]))
       .finally(() => setLoadingSlots(false));
   }, [date]);
+
+  useEffect(() => {
+    if (!rescheduleDate || !rescheduleBooking) {
+      setRescheduleSlots([]);
+      setRescheduleSlotId("");
+      return;
+    }
+
+    let active = true;
+    setRescheduleLoading(true);
+    setRescheduleSlotId("");
+    api
+      .get(`/slots?date=${formatLocalDate(rescheduleDate)}`)
+      .then((response) => {
+        if (active) setRescheduleSlots(response.data);
+      })
+      .catch(() => {
+        if (active) setRescheduleSlots([]);
+      })
+      .finally(() => {
+        if (active) setRescheduleLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [rescheduleDate, rescheduleBooking]);
 
   const activeServiceObject = services.find((s) => s._id === selectedService);
   const activeSlotObject = slots.find((s) => s._id === selectedSlot);
@@ -321,6 +352,50 @@ export default function Booking() {
     }
   };
 
+  const startReschedule = (booking) => {
+    setRescheduleBooking(booking);
+    setRescheduleDate(null);
+    setRescheduleSlots([]);
+    setRescheduleSlotId("");
+    setRescheduleStatus("");
+  };
+
+  const handleRescheduleBooking = async () => {
+    if (!rescheduleBooking || !rescheduleSlotId) {
+      setRescheduleStatus(
+        isIt ? "Seleziona una nuova data e un nuovo orario." : "Select a new date and appointment time.",
+      );
+      return;
+    }
+
+    setRescheduleLoading(true);
+    setRescheduleStatus("");
+    try {
+      const response = await api.post("/bookings/reschedule-client", {
+        referenceCode: rescheduleBooking.bookingReference,
+        newSlotId: rescheduleSlotId,
+      });
+      setRescheduleStatus(response.data.message);
+      const updated = await api.post("/bookings/lookup", {
+        referenceCode: lookupQuery.trim(),
+      });
+      setUserBookings(updated.data);
+      setRescheduleBooking(null);
+      setRescheduleDate(null);
+      setRescheduleSlotId("");
+      setCancelStatus(
+        isIt ? "Appuntamento riprogrammato con successo." : "Appointment rescheduled successfully.",
+      );
+    } catch (error) {
+      setRescheduleStatus(
+        error.response?.data?.message ||
+          (isIt ? "Impossibile riprogrammare l'appuntamento." : "Unable to reschedule the appointment."),
+      );
+    } finally {
+      setRescheduleLoading(false);
+    }
+  };
+
   return (
     <div className="space-y-12 pb-20 pt-6 lg:pb-28">
       {/* Receipt Modal */}
@@ -395,7 +470,7 @@ export default function Booking() {
       {/* Main Booking / Lookup Container */}
       <section className="mx-auto max-w-[1920px] px-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 2xl:px-16">
         {activeTab === "lookup" ? (
-          <div className="mx-auto max-w-2xl rounded-3xl border border-rosegold-200 bg-white/80 p-8 shadow-sm backdrop-blur">
+          <div className="mx-auto max-w-2xl rounded-3xl border border-rosegold-200 bg-white/80 p-5 shadow-sm backdrop-blur sm:p-8">
             <h2 className="font-display text-2xl font-medium text-ink">
               {t("booking.lookupTitle") || "Manage Appointment or Cancel"}
             </h2>
@@ -468,6 +543,17 @@ export default function Booking() {
                         <span>{t("booking.saveReceipt") || "Save Receipt"}</span>
                       </button>
 
+                      {["pending", "confirmed"].includes(b.status) && (
+                        <button
+                          type="button"
+                          onClick={() => startReschedule(b)}
+                          className="flex flex-1 items-center justify-center gap-1.5 rounded-full border border-rosegold-200 bg-rosegold-50/50 py-2 text-xs font-semibold text-wine transition hover:border-wine hover:bg-rosegold-100"
+                        >
+                          <Clock size={14} />
+                          {isIt ? "Riprogramma" : "Reschedule"}
+                        </button>
+                      )}
+
                       {b.status !== "cancelled" && b.status !== "completed" && (
                         <button
                           type="button"
@@ -478,6 +564,89 @@ export default function Booking() {
                         </button>
                       )}
                     </div>
+
+                    {rescheduleBooking?._id === b._id && (
+                      <div className="space-y-4 rounded-2xl border border-rosegold-200 bg-rosegold-50/60 p-4">
+                        <div>
+                          <p className="text-xs font-semibold uppercase tracking-wider text-wine">
+                            {isIt ? "Scegli un nuovo appuntamento" : "Choose a new appointment"}
+                          </p>
+                          <p className="mt-1 text-xs text-warmgrey">
+                            {isIt
+                              ? "Il nuovo orario viene riservato prima che quello precedente venga liberato."
+                              : "Your new time is reserved before the previous slot is released."}
+                          </p>
+                        </div>
+
+                        <div>
+                          <label className={labelClass}>{isIt ? "Nuova data" : "New date"}</label>
+                          <DatePicker
+                            selected={rescheduleDate}
+                            onChange={setRescheduleDate}
+                            minDate={new Date()}
+                            className={inputClass}
+                            wrapperClassName="w-full"
+                            placeholderText={isIt ? "Seleziona una data" : "Select a date"}
+                          />
+                        </div>
+
+                        {rescheduleDate && (
+                          <div>
+                            <label className={labelClass}>{isIt ? "Orari disponibili" : "Available times"}</label>
+                            {rescheduleLoading ? (
+                              <p className="text-xs text-warmgrey">{isIt ? "Caricamento…" : "Loading…"}</p>
+                            ) : rescheduleSlots.length === 0 ? (
+                              <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                                {isIt ? "Nessun orario disponibile per questa data." : "No appointment times are available for this date."}
+                              </p>
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                {rescheduleSlots.map((slot) => (
+                                  <button
+                                    key={slot._id}
+                                    type="button"
+                                    onClick={() => setRescheduleSlotId(slot._id)}
+                                    className={`rounded-full border px-3.5 py-2 text-xs font-medium transition ${
+                                      rescheduleSlotId === slot._id
+                                        ? "border-wine bg-wine text-white"
+                                        : "border-rosegold-200 bg-white text-ink hover:border-wine hover:text-wine"
+                                    }`}
+                                  >
+                                    {slot.startTime}–{slot.endTime}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {rescheduleStatus && (
+                          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                            {rescheduleStatus}
+                          </p>
+                        )}
+
+                        <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setRescheduleBooking(null)}
+                            className="rounded-full border border-rosegold-200 bg-white px-4 py-2 text-xs font-semibold text-warmgrey"
+                          >
+                            {isIt ? "Chiudi" : "Close"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleRescheduleBooking}
+                            disabled={!rescheduleSlotId || rescheduleLoading}
+                            className="rounded-full bg-wine px-5 py-2 text-xs font-semibold text-white transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {rescheduleLoading
+                              ? (isIt ? "Salvataggio…" : "Saving…")
+                              : (isIt ? "Conferma nuovo orario" : "Confirm new time")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

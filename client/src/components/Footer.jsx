@@ -59,6 +59,11 @@ export default function Footer() {
                   {isIt ? "Prenota Appuntamento" : "Book Online"}
                 </Link>
               </li>
+              <li>
+                <Link to="/privacy" className="hover:text-white transition">
+                  {isIt ? "Informativa Privacy" : "Privacy Policy"}
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -114,7 +119,12 @@ export default function Footer() {
 
         <div className="mt-12 border-t border-white/10 pt-6 flex flex-col sm:flex-row items-center justify-between text-xs text-white/40 gap-4">
           <p>© {new Date().getFullYear()} {siteConfig.brandName}. All rights reserved.</p>
-          <p>Roma, Italia · Lash & Brow Sanctuary</p>
+          <div className="flex items-center gap-4">
+            <Link to="/privacy" className="transition hover:text-white">
+              {isIt ? "Privacy" : "Privacy"}
+            </Link>
+            <p>Roma, Italia · Lash & Brow Sanctuary</p>
+          </div>
         </div>
       </div>
     </footer>

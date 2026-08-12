@@ -11,6 +11,9 @@ export default function AdminLogin() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [loginChallengeToken, setLoginChallengeToken] = useState("");
+  const [loginAuthenticatorCode, setLoginAuthenticatorCode] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
   const [inactivityMsg, setInactivityMsg] = useState(false);
   
   // Forced First-Time Password Change State
@@ -43,6 +46,17 @@ export default function AdminLogin() {
   const { isAuthenticated, login } = useAuth();
   const navigate = useNavigate();
 
+  const completeLogin = ({ token, username: authenticatedUsername, isSuperAdmin, mustChangePassword }) => {
+    if (mustChangePassword) {
+      setPendingToken(token);
+      setPendingUser({ username: authenticatedUsername, isSuperAdmin });
+      setShowFirstTimeModal(true);
+      return;
+    }
+    login(token, { username: authenticatedUsername, isSuperAdmin });
+    navigate("/admin/dashboard");
+  };
+
   useEffect(() => {
     // If already authenticated, go directly to dashboard
     if (isAuthenticated) {
@@ -59,22 +73,40 @@ export default function AdminLogin() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
+    setLoginLoading(true);
     try {
       const res = await api.post("/admin/login", { username, password });
-      const { token, username: resUname, isSuperAdmin, mustChangePassword } = res.data;
-
-      // Check if admin is required to change password on first login
-      if (mustChangePassword) {
-        setPendingToken(token);
-        setPendingUser({ username: resUname, isSuperAdmin });
-        setShowFirstTimeModal(true);
+      if (res.data.requiresTwoFactor) {
+        setLoginChallengeToken(res.data.challengeToken);
+        setLoginAuthenticatorCode("");
         return;
       }
-
-      login(token, { username: resUname, isSuperAdmin });
-      navigate("/admin/dashboard");
+      completeLogin(res.data);
     } catch (err) {
       setError(err.response?.data?.message || "Login failed. Invalid credentials.");
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleLoginTwoFactor = async (event) => {
+    event.preventDefault();
+    setError("");
+    if (!/^\d{6}$/.test(loginAuthenticatorCode)) {
+      setError("Enter the six-digit code from your authenticator app.");
+      return;
+    }
+    setLoginLoading(true);
+    try {
+      const response = await api.post("/admin/login/verify-2fa", {
+        challengeToken: loginChallengeToken,
+        authenticatorCode: loginAuthenticatorCode,
+      });
+      completeLogin(response.data);
+    } catch (error) {
+      setError(error.response?.data?.message || "Unable to verify the authenticator code.");
+    } finally {
+      setLoginLoading(false);
     }
   };
 
@@ -229,7 +261,7 @@ export default function AdminLogin() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+        <form onSubmit={loginChallengeToken ? handleLoginTwoFactor : handleSubmit} className="mt-6 space-y-5">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wider text-warmgrey mb-2">
               Username
@@ -243,6 +275,7 @@ export default function AdminLogin() {
                 placeholder="Enter admin username"
                 className="w-full rounded-xl border border-rosegold-200 bg-white/90 pl-10 pr-4 py-3 text-sm text-ink transition focus:border-wine focus:outline-none focus:ring-2 focus:ring-wine/20 min-h-[48px]"
                 required
+                disabled={Boolean(loginChallengeToken)}
               />
             </div>
           </div>
@@ -260,6 +293,7 @@ export default function AdminLogin() {
                 placeholder="Enter password"
                 className="w-full rounded-xl border border-rosegold-200 bg-white/90 pl-10 pr-11 py-3 text-sm text-ink transition focus:border-wine focus:outline-none focus:ring-2 focus:ring-wine/20 min-h-[48px]"
                 required
+                disabled={Boolean(loginChallengeToken)}
               />
               <button
                 type="button"
@@ -272,6 +306,45 @@ export default function AdminLogin() {
             </div>
           </div>
 
+          {loginChallengeToken && (
+            <div className="rounded-2xl border border-rosegold-200 bg-rosegold-50/60 p-4">
+              <div className="flex items-start gap-2.5">
+                <Smartphone size={18} className="mt-0.5 shrink-0 text-wine" />
+                <div className="min-w-0 flex-1">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-wine">
+                    Authenticator verification
+                  </label>
+                  <p className="mt-1 text-xs leading-relaxed text-warmgrey">
+                    Password accepted. Enter the current six-digit code to finish signing in.
+                  </p>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    autoFocus
+                    value={loginAuthenticatorCode}
+                    onChange={(event) => setLoginAuthenticatorCode(event.target.value.replace(/\D/g, ""))}
+                    className="mt-3 w-full rounded-xl border border-rosegold-200 bg-white px-4 py-3 text-center font-mono text-lg tracking-[0.35em] text-ink focus:border-wine focus:outline-none focus:ring-2 focus:ring-wine/20"
+                    placeholder="000000"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginChallengeToken("");
+                      setLoginAuthenticatorCode("");
+                      setError("");
+                    }}
+                    className="mt-3 text-xs font-semibold text-warmgrey underline underline-offset-4 hover:text-wine"
+                  >
+                    Use a different account
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {error && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs text-rose-800 font-medium">
               {error}
@@ -282,10 +355,11 @@ export default function AdminLogin() {
           <div className="space-y-3 pt-1">
             <button
               type="submit"
+              disabled={loginLoading}
               className="w-full rounded-2xl bg-wine py-3.5 text-xs font-semibold uppercase tracking-wider text-white shadow-md transition hover:bg-ink flex items-center justify-center gap-2 min-h-[48px]"
             >
               <ShieldCheck size={17} />
-              <span>Sign In to Dashboard</span>
+              <span>{loginLoading ? "Verifying…" : loginChallengeToken ? "Verify & Sign In" : "Sign In to Dashboard"}</span>
             </button>
 
             <button
