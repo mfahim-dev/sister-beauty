@@ -7,6 +7,8 @@ const adminSchema = new mongoose.Schema({
   isSuperAdmin: { type: Boolean, default: false },
   twoFactorSecret: { type: String, default: "" },
   twoFactorEnabled: { type: Boolean, default: false },
+  loginChallengeHash: { type: String, default: "", select: false },
+  loginChallengeExpiresAt: { type: Date, select: false },
   mustChangePassword: { type: Boolean, default: false } // Force password change on first login
 }, { timestamps: true });
 

@@ -109,6 +109,42 @@ exports.sendBookingCancellationEmail = ({ booking, service, slot }) => sendMail(
   }),
 });
 
+exports.sendBookingRescheduledEmail = ({ booking, service, slot, previousSlot }) => sendMail({
+  to: booking.customerEmail,
+  subject: `Appointment rescheduled — ${booking.bookingReference}`,
+  html: layout({
+    title: "Appointment rescheduled",
+    preheader: `Your appointment ${booking.bookingReference} has a new date and time`,
+    body: `
+      <p>Dear <strong>${escapeHtml(booking.customerName)}</strong>, your appointment has been moved successfully.</p>
+      <div style="background:#faf6f5;border:1px solid #e8d0cb;border-radius:12px;padding:20px">
+        <p><strong>Treatment:</strong> ${escapeHtml(serviceName(service))}</p>
+        <p><strong>Previous appointment:</strong> ${escapeHtml(dateText(previousSlot))}${previousSlot ? ` at ${escapeHtml(previousSlot.startTime)}` : ""}</p>
+        <p><strong>New appointment:</strong> ${escapeHtml(dateText(slot))}${slot ? ` at ${escapeHtml(slot.startTime)}` : ""}</p>
+        <p><strong>Reference:</strong> ${escapeHtml(booking.bookingReference)}</p>
+      </div>
+      <p style="font-size:13px;color:#6b6360">Keep your reference private. You can use it to manage this appointment online.</p>`,
+  }),
+});
+
+exports.sendBookingReminderEmail = ({ booking, service, slot }) => sendMail({
+  to: booking.customerEmail,
+  subject: `Appointment reminder — ${booking.bookingReference}`,
+  html: layout({
+    title: "Your appointment is tomorrow",
+    preheader: `Reminder for appointment ${booking.bookingReference}`,
+    body: `
+      <p>Dear <strong>${escapeHtml(booking.customerName)}</strong>, this is a friendly reminder that your Sister Beauty appointment is tomorrow.</p>
+      <div style="background:#faf6f5;border:1px solid #e8d0cb;border-radius:12px;padding:20px">
+        <p><strong>Treatment:</strong> ${escapeHtml(serviceName(service))}</p>
+        <p><strong>Date:</strong> ${escapeHtml(dateText(slot))}</p>
+        <p><strong>Time:</strong> ${escapeHtml(slot ? `${slot.startTime}–${slot.endTime}` : "To be confirmed")}</p>
+        <p><strong>Reference:</strong> ${escapeHtml(booking.bookingReference)}</p>
+      </div>
+      <p style="font-size:13px;color:#6b6360">If you need to change your appointment, use the private reference on the Sister Beauty booking page.</p>`,
+  }),
+});
+
 exports.sendBookingStatusEmail = ({ booking, service, slot }) => sendMail({
   to: booking.customerEmail,
   subject: `Booking update — ${booking.bookingReference}`,

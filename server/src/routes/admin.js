@@ -5,6 +5,7 @@ const { loginLimiter, resetLimiter } = require('../middleware/rateLimiter');
 const {
   registerAdmin,
   login,
+  verifyLoginTwoFactor,
   changePassword,
   getAdmins,
   resetPasswordWithRecoveryKey,
@@ -28,6 +29,7 @@ const optionalAuth = (req, res, next) => {
 
 router.post('/register', optionalAuth, registerAdmin);
 router.post('/login', loginLimiter, login);
+router.post('/login/verify-2fa', loginLimiter, verifyLoginTwoFactor);
 router.post('/verify-totp', loginLimiter, verifyAuthenticatorCode);
 router.post('/reset-password', resetLimiter, resetPasswordWithRecoveryKey);
 router.get('/2fa-info', auth, get2FAInfo);

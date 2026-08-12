@@ -5,6 +5,25 @@ const Admin = require('../models/Admin');
 const AuditLog = require('../models/AuditLog');
 const logAudit = require('../utils/auditLogger');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+
+const createAdminToken = (admin) => jwt.sign(
+  { id: admin._id, username: admin.username, isSuperAdmin: admin.isSuperAdmin, purpose: 'admin-auth' },
+  jwtSecret,
+  { expiresIn: '12h' },
+);
+
+const hashLoginChallenge = (tokenId) => crypto
+  .createHmac('sha256', jwtSecret)
+  .update(tokenId)
+  .digest('hex');
+
+const adminLoginPayload = (admin, token) => ({
+  token,
+  username: admin.username,
+  isSuperAdmin: admin.isSuperAdmin,
+  mustChangePassword: Boolean(admin.mustChangePassword),
+});
 
 // POST register a new admin (First admin created becomes Root Super Admin; subsequent admins can ONLY be added by Root Admin)
 exports.registerAdmin = async (req, res) => {
@@ -92,22 +111,75 @@ exports.login = async (req, res) => {
       return res.status(401).json({ message: 'Invalid username or password.' });
     }
 
-    const token = jwt.sign(
-      { id: admin._id, username: admin.username, isSuperAdmin: admin.isSuperAdmin, purpose: 'admin-auth' },
-      jwtSecret,
-      { expiresIn: '7d' }
-    );
+    if (admin.twoFactorEnabled && admin.twoFactorSecret) {
+      const tokenId = crypto.randomUUID();
+      admin.loginChallengeHash = hashLoginChallenge(tokenId);
+      admin.loginChallengeExpiresAt = new Date(Date.now() + (5 * 60 * 1000));
+      await admin.save();
+      const challengeToken = jwt.sign(
+        { id: admin._id, username: admin.username, purpose: 'admin-login-challenge', jti: tokenId },
+        jwtSecret,
+        { expiresIn: '5m' },
+      );
+      return res.json({
+        requiresTwoFactor: true,
+        challengeToken,
+        message: 'Enter the six-digit code from your authenticator app.',
+      });
+    }
+
+    const token = createAdminToken(admin);
 
     await logAudit({ adminUsername: admin.username, action: 'LOGIN_SUCCESS', details: 'Admin signed in successfully', req });
 
-    res.json({
-      token,
-      username: admin.username,
-      isSuperAdmin: admin.isSuperAdmin,
-      mustChangePassword: Boolean(admin.mustChangePassword),
-    });
+    res.json(adminLoginPayload(admin, token));
   } catch (err) {
     res.status(500).json({ message: 'Error logging in', error: err.message });
+  }
+};
+
+exports.verifyLoginTwoFactor = async (req, res) => {
+  try {
+    const challengeToken = String(req.body.challengeToken || '');
+    const authenticatorCode = String(req.body.authenticatorCode || '').replace(/\s+/g, '');
+    if (!challengeToken || !/^\d{6}$/.test(authenticatorCode)) {
+      return res.status(400).json({ message: 'Enter the six-digit authenticator code.' });
+    }
+
+    let challenge;
+    try {
+      challenge = jwt.verify(challengeToken, jwtSecret);
+    } catch (_error) {
+      return res.status(401).json({ message: 'The login verification expired. Sign in again.' });
+    }
+    if (challenge.purpose !== 'admin-login-challenge' || !challenge.id || !challenge.jti) {
+      return res.status(401).json({ message: 'Invalid login verification.' });
+    }
+
+    const admin = await Admin.findOne({
+      _id: challenge.id,
+      loginChallengeHash: hashLoginChallenge(challenge.jti),
+      loginChallengeExpiresAt: { $gt: new Date() },
+    }).select('+loginChallengeHash +loginChallengeExpiresAt');
+    if (!admin || !admin.twoFactorEnabled || !admin.twoFactorSecret) {
+      return res.status(401).json({ message: 'The login verification expired. Sign in again.' });
+    }
+
+    const result = await verify({ token: authenticatorCode, secret: admin.twoFactorSecret, window: 1 });
+    const valid = Boolean(result && (result === true || result.valid === true));
+    if (!valid) {
+      await logAudit({ adminUsername: admin.username, action: 'LOGIN_FAILED', details: 'Invalid two-factor login code', req });
+      return res.status(401).json({ message: 'Invalid authenticator code.' });
+    }
+
+    admin.loginChallengeHash = '';
+    admin.loginChallengeExpiresAt = undefined;
+    await admin.save();
+    const token = createAdminToken(admin);
+    await logAudit({ adminUsername: admin.username, action: 'LOGIN_SUCCESS', details: 'Admin completed password and authenticator login', req });
+    return res.json(adminLoginPayload(admin, token));
+  } catch (error) {
+    return res.status(500).json({ message: 'Error verifying login code', error: error.message });
   }
 };
 
@@ -355,8 +427,8 @@ exports.enableTwoFactor = async (req, res) => {
 
     admin.twoFactorEnabled = true;
     await admin.save();
-    await logAudit({ adminUsername: admin.username, action: '2FA_VERIFIED', details: 'Enabled authenticator recovery', req });
-    return res.json({ message: 'Authenticator recovery enabled successfully.', twoFactorEnabled: true });
+    await logAudit({ adminUsername: admin.username, action: '2FA_VERIFIED', details: 'Enabled authenticator login and recovery', req });
+    return res.json({ message: 'Authenticator login and recovery enabled successfully.', twoFactorEnabled: true });
   } catch (err) {
     return res.status(500).json({ message: 'Error enabling two-factor recovery', error: err.message });
   }

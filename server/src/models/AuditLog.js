@@ -21,6 +21,7 @@ const auditLogSchema = new mongoose.Schema({
       'ADMIN_DELETED',
       'ADMIN_PASSWORD_RESET',
       'BOOKING_CREATED',
+      'BOOKING_RESCHEDULED',
       'BOOKING_STATUS_UPDATED',
       'BOOKING_DELETED',
       'SERVICE_CREATED',

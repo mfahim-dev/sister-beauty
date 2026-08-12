@@ -1,10 +1,27 @@
 require("dotenv").config();
 
+const positiveInteger = (value, fallback) => {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+};
+
 const env = {
   port: process.env.PORT || 5000,
   nodeEnv: process.env.NODE_ENV || "development",
   mongoUri: process.env.MONGODB_URI || "",
   mongoDatabase: process.env.MONGODB_DB_NAME || "sister-beauty",
+  mongoServerSelectionTimeoutMs: positiveInteger(
+    process.env.MONGODB_SERVER_SELECTION_TIMEOUT_MS,
+    30000,
+  ),
+  mongoConnectMaxAttempts: positiveInteger(
+    process.env.MONGODB_CONNECT_MAX_ATTEMPTS,
+    3,
+  ),
+  mongoConnectRetryDelayMs: positiveInteger(
+    process.env.MONGODB_CONNECT_RETRY_DELAY_MS,
+    2000,
+  ),
   jwtSecret: process.env.JWT_SECRET || "",
   adminBootstrapKey: process.env.ADMIN_BOOTSTRAP_KEY || "",
   clientOrigins: (process.env.CLIENT_ORIGIN || "http://localhost:5173")
@@ -20,6 +37,7 @@ const env = {
     from: process.env.SMTP_FROM || process.env.SMTP_USER || "",
   },
   emailDevMode: process.env.EMAIL_DEV_MODE === "true",
+  enableProducts: process.env.ENABLE_PRODUCTS === "true",
 };
 
 env.validate = () => {
@@ -39,3 +57,4 @@ env.validate = () => {
 };
 
 module.exports = env;
+module.exports.positiveInteger = positiveInteger;

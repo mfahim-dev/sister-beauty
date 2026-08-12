@@ -21,6 +21,18 @@ const bookingSchema = new mongoose.Schema(
     notes: { type: String },
     // Optional for legacy bookings created before email verification was introduced.
     customerEmailVerifiedAt: { type: Date },
+    rescheduleCount: { type: Number, default: 0, min: 0 },
+    lastRescheduledAt: { type: Date },
+    rescheduleHistory: [{
+      fromSlot: { type: mongoose.Schema.Types.ObjectId, ref: "Slot", required: true },
+      toSlot: { type: mongoose.Schema.Types.ObjectId, ref: "Slot", required: true },
+      changedBy: { type: String, enum: ["customer", "admin"], required: true },
+      changedAt: { type: Date, default: Date.now },
+    }],
+    reminders: {
+      twentyFourHourClaimedAt: { type: Date },
+      twentyFourHourSentAt: { type: Date },
+    },
   },
   { timestamps: true },
 );

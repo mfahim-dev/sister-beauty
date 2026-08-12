@@ -8,6 +8,7 @@ const { jwtSecret } = require("../config/env");
 const {
   sendBookingConfirmationEmail,
   sendBookingCancellationEmail,
+  sendBookingRescheduledEmail,
   sendBookingStatusEmail,
 } = require("../utils/mailer");
 const logAudit = require("../utils/auditLogger");
@@ -297,10 +298,98 @@ exports.cancelBookingByClient = async (req, res) => {
     });
     return res.json({
       message: `Appointment ${booking.bookingReference} has been cancelled.`,
-      booking: populated,
+      booking: toPublicBooking(populated),
       emailDelivered,
     });
   } catch (error) {
     return res.status(500).json({ message: "Error cancelling appointment", error: error.message });
+  }
+};
+
+exports.rescheduleBookingByClient = async (req, res) => {
+  let claimedNewSlot = null;
+  let bookingSaved = false;
+
+  try {
+    const referenceCode = String(req.body.referenceCode || "").trim().toUpperCase();
+    const { newSlotId } = req.body;
+    const booking = await Booking.findOne({
+      bookingReference: referenceCode,
+      status: { $in: ["pending", "confirmed"] },
+    });
+
+    if (!booking) {
+      return res.status(404).json({
+        message: "This appointment was not found or can no longer be rescheduled.",
+      });
+    }
+    if (String(booking.slot) === String(newSlotId)) {
+      return res.status(400).json({ message: "Choose a different appointment time." });
+    }
+    if (booking.rescheduleCount >= 3) {
+      return res.status(400).json({
+        message: "This appointment has reached the online rescheduling limit. Please contact the studio.",
+      });
+    }
+
+    const oldSlot = await Slot.findById(booking.slot);
+    if (!oldSlot) {
+      return res.status(409).json({ message: "The original appointment slot is unavailable." });
+    }
+
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+    claimedNewSlot = await Slot.findOneAndUpdate(
+      { _id: newSlotId, isBooked: false, date: { $gte: today } },
+      { $set: { isBooked: true, service: booking.service } },
+      { new: true },
+    );
+    if (!claimedNewSlot) {
+      return res.status(409).json({ message: "That appointment time was just taken. Choose another slot." });
+    }
+
+    booking.rescheduleHistory.push({
+      fromSlot: booking.slot,
+      toSlot: claimedNewSlot._id,
+      changedBy: "customer",
+    });
+    booking.slot = claimedNewSlot._id;
+    booking.rescheduleCount = Number(booking.rescheduleCount || 0) + 1;
+    booking.lastRescheduledAt = new Date();
+    await booking.save();
+    bookingSaved = true;
+
+    await Slot.findOneAndUpdate(
+      { _id: oldSlot._id, isBooked: true },
+      { $set: { isBooked: false }, $unset: { service: 1 } },
+    );
+
+    const populated = await Booking.findById(booking._id).populate("service").populate("slot");
+    await logAudit({
+      adminUsername: "Customer self-service",
+      action: "BOOKING_RESCHEDULED",
+      details: `Rescheduled ${referenceCode} from slot ${oldSlot._id} to ${claimedNewSlot._id}`,
+      req,
+    });
+    const emailDelivered = await deliverNotification(sendBookingRescheduledEmail, {
+      booking: populated,
+      service: populated.service,
+      slot: populated.slot,
+      previousSlot: oldSlot,
+    });
+
+    return res.json({
+      message: `Appointment ${referenceCode} has been rescheduled.`,
+      booking: toPublicBooking(populated),
+      emailDelivered,
+    });
+  } catch (error) {
+    if (claimedNewSlot && !bookingSaved) {
+      await Slot.findByIdAndUpdate(claimedNewSlot._id, {
+        isBooked: false,
+        $unset: { service: 1 },
+      });
+    }
+    return res.status(500).json({ message: "Error rescheduling appointment", error: error.message });
   }
 };
