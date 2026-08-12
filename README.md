@@ -13,8 +13,9 @@ Sister Beauty Studio is a bilingual appointment and studio-management platform f
 - Appointment booking with collision-safe slot reservation
 - Email confirmation containing a private booking reference
 - Reference-based appointment lookup, receipt printing, and cancellation
+- Collision-safe customer rescheduling with a private reference
 - Google Calendar and WhatsApp actions
-- Confirmation, cancellation, and appointment-status emails
+- Confirmation, rescheduling, cancellation, reminder, and appointment-status emails
 
 ### Studio administration
 
@@ -25,12 +26,25 @@ Sister Beauty Studio is a bilingual appointment and studio-management platform f
 - Root/super-admin and additional admin accounts
 - Strong-password rules and forced first-login password changes
 - Authenticator-based password recovery
+- Password plus authenticator verification for admin sign-in
 - Inactivity logout and rate-limited authentication endpoints
 - Audit logs retained for 90 days
+- Recurring availability generation with operating days and client buffers
+- Upcoming appointment agenda, occupancy, revenue, and repeat-customer analytics
+- Database-aware readiness checks and graceful application shutdown
+
+### Production foundations
+
+- Automated API tests using Node's built-in test runner
+- GitHub Actions checks for server tests and client production builds
+- Request IDs, API security headers, centralized 404/error responses
+- MongoDB connection retry and configurable Atlas wake-up timeout
+- Privacy page, keyboard skip navigation, reduced-motion support
+- Dynamic bilingual metadata, canonical links, local-business structured data, sitemap, and robots rules
 
 ### Future extension
 
-The API includes a small authenticated product module (`/api/products`). It is intentionally not exposed in the current customer interface and provides a clean starting point for a later retail or e-commerce feature.
+The API includes a small product module for later retail work. It is disabled by default and is mounted only when `ENABLE_PRODUCTS=true`; payments, inventory and fulfilment must be designed before enabling it publicly.
 
 ## Technology
 
@@ -92,7 +106,7 @@ cp client/.env.example client/.env
 cp server/.env.example server/.env
 ```
 
-Generate strong, separate values for `JWT_SECRET` and `ADMIN_BOOTSTRAP_KEY` instead of using the examples. Configure `MONGODB_URI`, keep `MONGODB_DB_NAME=sister-beauty`, and set `CLIENT_ORIGIN` and the SMTP variables in `server/.env`.
+Generate strong, separate values for `JWT_SECRET` and `ADMIN_BOOTSTRAP_KEY` instead of using the examples. Configure `MONGODB_URI`, keep `MONGODB_DB_NAME=sister-beauty`, and set `CLIENT_ORIGIN` and the SMTP variables in `server/.env`. Set `VITE_SITE_URL` to the public frontend origin in the client deployment.
 
 Run the API and client in separate terminals:
 
@@ -107,6 +121,24 @@ npm run dev
 ```
 
 The client runs at `http://localhost:5173` and the API defaults to `http://localhost:5000/api`.
+
+## Tests and builds
+
+Run the server suite:
+
+```bash
+cd server
+npm test
+```
+
+Build the client:
+
+```bash
+cd client
+npm run build
+```
+
+The repository workflow in `.github/workflows/ci.yml` runs both checks for pull requests and pushes to `main`.
 
 ## Email configuration
 
@@ -130,7 +162,20 @@ The booking email flow is:
 3. The record expires after ten minutes and is limited to five attempts.
 4. Successful verification returns a 30-minute, email-bound token.
 5. Booking creation atomically consumes that one-time token before claiming the slot; failed claims release it for a safe retry.
-6. Confirmation, cancellation, and admin status changes trigger customer emails.
+6. Confirmation, rescheduling, cancellation, and admin status changes trigger customer emails.
+
+### Appointment reminders
+
+The reminder worker sends a reminder for confirmed appointments approximately 24 hours before their Rome-local start time. It uses an atomic claim so overlapping job runs do not send the same reminder twice.
+
+Run it manually with:
+
+```bash
+cd server
+npm run reminders
+```
+
+In production, schedule that command hourly using a Render cron job or another trusted scheduler. The job uses the same server environment variables and exits after processing due reminders.
 
 ## Main API routes
 
@@ -143,11 +188,15 @@ The booking email flow is:
 | `POST /api/bookings` | Verified customer email | Create a booking |
 | `POST /api/bookings/lookup` | Private reference required | Retrieve one booking |
 | `POST /api/bookings/cancel-client` | Private reference required | Cancel and release a slot |
+| `POST /api/bookings/reschedule-client` | Private reference required | Atomically move an appointment to an available slot |
 | `GET /api/bookings` | Admin | List bookings |
 | `GET /api/analytics` | Admin | Booking analytics |
+| `POST /api/slots/generate` | Admin | Generate recurring availability for up to 90 days |
+| `GET /api/slots/admin` | Admin | List available and booked slots |
 | `/api/admin/*` | Mixed/authenticated | Admin authentication and management |
-| `GET /api/products` | Public | Future product catalogue |
-| `POST /api/products` | Admin | Add a future product |
+| `GET /api/health/live` | Public | Process liveness check |
+| `GET /api/health/ready` | Public | MongoDB-aware deployment readiness check |
+| `/api/products/*` | Feature flag | Future retail module; disabled by default |
 
 ## Production notes
 
@@ -155,16 +204,22 @@ The booking email flow is:
 - The default production client uses same-origin `/api` requests, which the root Vercel configuration proxies to the backend. Set `VITE_API_URL` when deploying without that proxy.
 - Set `CLIENT_ORIGIN` to the exact production frontend URL. Multiple origins can be comma-separated; a single hostname segment can use `*` for preview deployments, such as `https://*.vercel.app`.
 - The server refuses to start without `MONGODB_URI` and a JWT secret of at least 32 characters.
+- Atlas startup behavior can be tuned with `MONGODB_SERVER_SELECTION_TIMEOUT_MS`, `MONGODB_CONNECT_MAX_ATTEMPTS`, and `MONGODB_CONNECT_RETRY_DELAY_MS`.
+- Set the Render health-check path to `/api/health/ready`. `/api/health/live` intentionally checks only the Node process.
+- Keep `ENABLE_PRODUCTS=false` until a real retail workflow exists.
+- Replace all placeholder contact details in `client/src/config/siteConfig.js` before launch. Structured local-business data uses those values.
+- Update `client/public/sitemap.xml` and `client/public/robots.txt` when moving to a custom domain.
 - Never commit `.env` files. If credentials were previously committed, rotate them in MongoDB, SMTP, and the hosting providers; removing them from the current source does not remove them from Git history.
 
-## Build
+## Provider-dependent extensions
 
-```bash
-cd client
-npm run build
-```
+The codebase is ready for these integrations, but they should not be activated without the corresponding account and business rules:
 
-The generated production client is written to `client/dist`.
+- Online deposits or payments: choose a payment provider, deposit amount, cancellation/refund policy, legal business details, and webhook secret.
+- External error monitoring: choose the monitoring provider and configure separate client/server project keys.
+- Transactional email delivery tracking: configure the chosen provider's delivery and bounce webhooks.
+- Cookie-based cross-domain admin sessions: finalize whether production API requests remain behind the Vercel `/api` proxy or use the Render origin directly, then configure the correct secure cookie policy.
+- Automatic booking retention/anonymization: confirm the studio's accounting and legal retention period before enabling destructive cleanup.
 
 ## Initial root admin
 
