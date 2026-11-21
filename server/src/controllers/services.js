@@ -1,11 +1,15 @@
 const Service = require("../models/Service");
+const { inferServiceCategory } = require("../models/Service");
 const logAudit = require("../utils/auditLogger");
 
 // GET all active services
 exports.getServices = async (req, res) => {
   try {
-    const services = await Service.find({ active: true });
-    res.json(services);
+    const services = await Service.find({ active: true }).sort({ price: 1 });
+    res.json(services.map((service) => ({
+      ...service.toObject(),
+      category: inferServiceCategory(service),
+    })));
   } catch (err) {
     res
       .status(500)

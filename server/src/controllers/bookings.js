@@ -12,6 +12,7 @@ const {
   sendBookingStatusEmail,
 } = require("../utils/mailer");
 const logAudit = require("../utils/auditLogger");
+const { studioTodayAsSlotDate, slotHasNotStarted } = require("../utils/appointmentTime");
 
 const normalizeEmail = (email) => String(email || "").trim().toLowerCase();
 const createReference = () => `SB-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
@@ -142,12 +143,13 @@ exports.createBooking = async (req, res) => {
     }
 
     claimedSlot = await Slot.findOneAndUpdate(
-      { _id: slotId, isBooked: false },
+      { _id: slotId, isBooked: false, date: { $gte: studioTodayAsSlotDate() } },
       { $set: { isBooked: true, service: serviceId } },
       { new: true },
     );
-    if (!claimedSlot) {
-      await releaseBookingClaims({ verification: claimedVerification });
+    if (!claimedSlot || !slotHasNotStarted(claimedSlot)) {
+      await releaseBookingClaims({ slot: claimedSlot, verification: claimedVerification });
+      claimedSlot = null;
       claimedVerification = null;
       return res.status(409).json({ message: "This slot is no longer available." });
     }
@@ -337,26 +339,58 @@ exports.rescheduleBookingByClient = async (req, res) => {
       return res.status(409).json({ message: "The original appointment slot is unavailable." });
     }
 
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
     claimedNewSlot = await Slot.findOneAndUpdate(
-      { _id: newSlotId, isBooked: false, date: { $gte: today } },
+      { _id: newSlotId, isBooked: false, date: { $gte: studioTodayAsSlotDate() } },
       { $set: { isBooked: true, service: booking.service } },
       { new: true },
     );
+    if (claimedNewSlot && !slotHasNotStarted(claimedNewSlot)) {
+      await Slot.findByIdAndUpdate(claimedNewSlot._id, { isBooked: false, $unset: { service: 1 } });
+      claimedNewSlot = null;
+    }
     if (!claimedNewSlot) {
-      return res.status(409).json({ message: "That appointment time was just taken. Choose another slot." });
+      return res.status(409).json({ message: "That appointment time is no longer available. Choose another slot." });
     }
 
-    booking.rescheduleHistory.push({
-      fromSlot: booking.slot,
-      toSlot: claimedNewSlot._id,
-      changedBy: "customer",
-    });
-    booking.slot = claimedNewSlot._id;
-    booking.rescheduleCount = Number(booking.rescheduleCount || 0) + 1;
-    booking.lastRescheduledAt = new Date();
-    await booking.save();
+    // Apply the move only if the booking still points at the slot we read and is
+    // still under the limit, so concurrent requests cannot both win.
+    const now = new Date();
+    const updated = await Booking.findOneAndUpdate(
+      {
+        _id: booking._id,
+        slot: oldSlot._id,
+        status: { $in: ["pending", "confirmed"] },
+        $or: [{ rescheduleCount: { $lt: 3 } }, { rescheduleCount: { $exists: false } }],
+      },
+      {
+        $set: { slot: claimedNewSlot._id, lastRescheduledAt: now },
+        $inc: { rescheduleCount: 1 },
+        $push: {
+          rescheduleHistory: {
+            fromSlot: oldSlot._id,
+            toSlot: claimedNewSlot._id,
+            changedBy: "customer",
+            changedAt: now,
+          },
+        },
+        // The new time needs its own 24h reminder.
+        $unset: {
+          "reminders.twentyFourHourSentAt": 1,
+          "reminders.twentyFourHourClaimedAt": 1,
+        },
+      },
+      { new: true },
+    );
+    if (!updated) {
+      await Slot.findByIdAndUpdate(claimedNewSlot._id, {
+        isBooked: false,
+        $unset: { service: 1 },
+      });
+      claimedNewSlot = null;
+      return res.status(409).json({
+        message: "This appointment was just changed. Refresh and try again.",
+      });
+    }
     bookingSaved = true;
 
     await Slot.findOneAndUpdate(

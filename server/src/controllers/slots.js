@@ -1,5 +1,6 @@
 const Slot = require("../models/Slot");
 const logAudit = require("../utils/auditLogger");
+const { studioTodayAsSlotDate, slotHasNotStarted } = require("../utils/appointmentTime");
 
 const toTime = (totalMinutes) => {
   const hour = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
@@ -15,9 +16,8 @@ const timeToMinutes = (time) => {
 // GET available slots (optionally filter by date)
 exports.getSlots = async (req, res) => {
   try {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
-    const filter = { isBooked: false, date: { $gte: today } };
+    const now = new Date();
+    const filter = { isBooked: false, date: { $gte: studioTodayAsSlotDate(now) } };
     if (req.query.date) {
       const dateText = String(req.query.date);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) {
@@ -29,7 +29,8 @@ exports.getSlots = async (req, res) => {
       filter.date = { $gte: start, $lt: end };
     }
     const slots = await Slot.find(filter).sort({ date: 1, startTime: 1 });
-    res.json(slots);
+    // Hide past days and times that have already started today (studio time).
+    res.json(slots.filter((slot) => slotHasNotStarted(slot, now)));
   } catch (err) {
     res
       .status(500)
