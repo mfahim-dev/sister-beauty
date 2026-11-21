@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { siteConfig } from "../config/siteConfig";
+import { schemaOpeningHours } from "../utils/hours";
 
 const PAGE_METADATA = {
   "/": {
@@ -15,6 +16,10 @@ const PAGE_METADATA = {
   "/booking": {
     en: ["Book or Manage an Appointment | Sister Beauty", "Reserve, view, reschedule or cancel your private Sister Beauty studio appointment online."],
     it: ["Prenota o Gestisci un Appuntamento | Sister Beauty", "Prenota, visualizza, riprogramma o annulla online il tuo appuntamento Sister Beauty."],
+  },
+  "/booking/manage": {
+    en: ["Change or Cancel a Booking | Sister Beauty", "Change the time of, or cancel, your Sister Beauty appointment with your booking reference."],
+    it: ["Sposta o Annulla una Prenotazione | Sister Beauty", "Sposta o annulla il tuo appuntamento Sister Beauty con il codice di prenotazione."],
   },
   "/about": {
     en: ["About Sister Beauty Studio in Rome", "Meet Sister Beauty Studio and discover its approach to tailored lash and brow treatments."],
@@ -47,6 +52,7 @@ export default function SiteMetadata() {
 
   useEffect(() => {
     const isAdminRoute = location.pathname === "/login" || location.pathname.startsWith("/admin");
+    const isPrivateRoute = isAdminRoute || location.pathname === "/booking/manage";
     const [title, description] = isAdminRoute
       ? ["Sister Beauty Studio Administration", "Secure administration access for Sister Beauty Studio."]
       : (PAGE_METADATA[location.pathname]?.[language] || PAGE_METADATA["/"][language]);
@@ -56,7 +62,7 @@ export default function SiteMetadata() {
     document.title = title;
     document.documentElement.lang = language;
     setMeta("description", description);
-    setMeta("robots", isAdminRoute ? "noindex, nofollow" : "index, follow");
+    setMeta("robots", isPrivateRoute ? "noindex, nofollow" : "index, follow");
     setMeta("og:title", title, "property");
     setMeta("og:description", description, "property");
     setMeta("og:type", "website", "property");
@@ -81,14 +87,14 @@ export default function SiteMetadata() {
     structuredData.textContent = JSON.stringify({
       "@context": "https://schema.org",
       "@type": "BeautySalon",
-      name: siteConfig.brandName,
+      name: siteConfig.legalName,
       description,
       url: siteUrl,
       telephone: siteConfig.phone,
       email: siteConfig.email,
       address: siteConfig.address,
       sameAs: [siteConfig.instagramUrl, siteConfig.tiktokUrl],
-      openingHours: "Mo-Sa 09:30-19:30",
+      openingHours: schemaOpeningHours(),
     });
   }, [language, location.pathname]);
 

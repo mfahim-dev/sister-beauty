@@ -1,171 +1,146 @@
-import { motion } from "framer-motion";
-import { X, Printer, ShieldCheck, Sparkles } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { toPng } from "html-to-image";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { siteConfig } from "../config/siteConfig";
+import { formatSlot, serviceName } from "../pages/booking/bookingUtils";
+import Logo from "./ui/Logo";
+import { buttonClass } from "./ui";
 
+/** Printable appointment summary. Uses the print rules for .printable-receipt-container in index.css. */
 export default function ReceiptModal({ booking, onClose }) {
   const { t, i18n } = useTranslation();
-  const lang = i18n.language || "en";
+  const lang = i18n.language === "it" ? "it" : "en";
+  const titleId = useId();
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const cardRef = useRef(null);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (event) => event.key === "Escape" && closeRef.current();
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
 
   if (!booking) return null;
 
-  const handlePrint = () => {
-    window.print();
+  const reference = booking.bookingReference || booking._id;
+
+  // Renders the receipt card to a PNG. On phones it opens the share sheet
+  // ("Save image", WhatsApp…); elsewhere it downloads the file.
+  const saveImage = async () => {
+    setSaving(true);
+    setSaveFailed(false);
+    try {
+      const dataUrl = await toPng(cardRef.current, {
+        pixelRatio: 2,
+        backgroundColor: "#ffffff",
+      });
+      const fileName = `sister-beauty-${reference}.png`;
+      const blob = await (await fetch(dataUrl)).blob();
+      const file = new File([blob], fileName, { type: "image/png" });
+      const isTouchDevice = window.matchMedia("(pointer: coarse)").matches;
+      if (isTouchDevice && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: fileName });
+      } else {
+        const link = document.createElement("a");
+        link.href = dataUrl;
+        link.download = fileName;
+        link.click();
+      }
+    } catch (error) {
+      if (error?.name !== "AbortError") setSaveFailed(true);
+    } finally {
+      setSaving(false);
+    }
   };
+  const service = typeof booking.service === "object" ? booking.service : null;
+  const slot = typeof booking.slot === "object" ? booking.slot : null;
+  const status = booking.status ? t(`manage.status.${booking.status}`, { defaultValue: booking.status }) : "";
 
-  // Safely extract service details
-  let serviceName = "Beauty Treatment";
-  let servicePrice = 0;
-  let serviceDuration = 60;
+  const rows = [
+    [t("receipt.name"), booking.customerName],
+    [t("receipt.email"), booking.customerEmail],
+    [t("receipt.phone"), booking.customerPhone],
+    [t("receipt.treatment"), service ? serviceName(service, lang) : ""],
+    [t("receipt.duration"), service?.durationMinutes ? `${service.durationMinutes} ${t("common.minutes")}` : ""],
+    [t("booking.dateTime"), slot ? formatSlot(slot, lang) : ""],
+  ].filter(([, value]) => value);
 
-  if (booking.service) {
-    if (typeof booking.service === "object") {
-      if (booking.service.name) {
-        serviceName = booking.service.name[lang] || booking.service.name.en || booking.service.name.it || "Beauty Treatment";
-      } else if (typeof booking.service.name === "string") {
-        serviceName = booking.service.name;
-      }
-      if (booking.service.price !== undefined) servicePrice = booking.service.price;
-      if (booking.service.durationMinutes !== undefined) serviceDuration = booking.service.durationMinutes;
-    } else if (typeof booking.service === "string") {
-      serviceName = booking.service;
-    }
-  }
-
-  // Safely extract slot date & time
-  let dateStr = "Scheduled Date";
-  let timeStr = "";
-
-  if (booking.slot) {
-    if (typeof booking.slot === "object") {
-      if (booking.slot.date) {
-        try {
-          const d = new Date(booking.slot.date);
-          if (!isNaN(d.getTime())) {
-            dateStr = d.toLocaleDateString(lang === "it" ? "it-IT" : "en-US", {
-              weekday: "long",
-              year: "numeric",
-              month: "long",
-              day: "numeric",
-            });
-          }
-        } catch (e) {}
-      }
-      if (booking.slot.startTime && booking.slot.endTime) {
-        timeStr = `${booking.slot.startTime} - ${booking.slot.endTime}`;
-      } else if (booking.slot.startTime) {
-        timeStr = booking.slot.startTime;
-      }
-    }
-  }
-
-  const refCode = booking.bookingReference || booking._id || "SB-RESERVATION";
-
-  return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs overflow-y-auto"
-      onClick={onClose}
-    >
+  return createPortal(
+    <div className="fixed inset-0 z-[110] flex items-start justify-center overflow-y-auto bg-lash/50 p-3 sm:items-center sm:p-4" onClick={onClose}>
       <div
-        className="relative w-full max-w-lg rounded-3xl border border-rosegold-200 bg-white p-6 shadow-2xl sm:p-8 my-8 printable-receipt-container"
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="printable-receipt-container relative my-6 w-full max-w-lg overflow-hidden rounded-panel bg-surface shadow-[0_24px_60px_rgb(0_0_0/0.25)]"
+        onClick={(event) => event.stopPropagation()}
       >
-        {/* Close Button */}
         <button
+          type="button"
           onClick={onClose}
-          className="absolute top-5 right-5 rounded-full bg-rosegold-50 p-2 text-warmgrey hover:bg-wine hover:text-white transition print:hidden"
-          aria-label="Close"
+          className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-control text-lash-soft hover:text-lash print:hidden"
+          aria-label={t("receipt.close")}
         >
           <X size={18} />
         </button>
 
-        {/* Printable Receipt Body */}
-        <div className="space-y-6">
-          {/* Header */}
-          <div className="text-center border-b border-rosegold-100 pb-5">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-rosegold-50 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-wine">
-              <Sparkles size={12} />
-              {t("receipt.modalTitle") || "OFFICIAL APPOINTMENT RECEIPT"}
-            </div>
-            <h2 className="font-display text-2xl font-bold text-ink mt-2">
-              {siteConfig.brandName}
-            </h2>
-            <p className="text-xs text-warmgrey">{siteConfig.shortAddress} | {siteConfig.phone}</p>
-          </div>
+        <div ref={cardRef} className="bg-surface p-6 pb-2 sm:p-8 sm:pb-2">
+        <Logo descriptor className="text-[1.75rem]" />
+        <p className="mt-2 text-step--1 text-lash-soft">
+          {siteConfig.address}
+          <br />
+          {siteConfig.phone}, {siteConfig.email}
+        </p>
 
-          {/* Reference Badge */}
-          <div className="flex items-center justify-between rounded-2xl bg-rosegold-50/70 p-4 border border-rosegold-200">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-warmgrey">{t("receipt.bookingRef") || "Booking Reference"}</p>
-              <p className="font-display text-xl font-bold text-wine">{refCode}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-warmgrey">Status</p>
-              <span className={`inline-block rounded-full px-3 py-0.5 text-xs font-bold uppercase ${
-                booking.status === "cancelled" ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"
-              }`}>
-                {booking.status || "CONFIRMED"}
-              </span>
-            </div>
+        <h2 id={titleId} className="mt-6 text-step-1 font-semibold">{t("receipt.modalTitle")}</h2>
+        <div className="mt-3 flex items-end justify-between gap-4 rounded-control bg-sunken px-4 py-3">
+          <div>
+            <p className="text-step--1 text-lash-soft">{t("receipt.bookingRef")}</p>
+            <p className="font-display text-step-3 tabular">{reference}</p>
           </div>
+          {status && <p className="text-right text-step--1 font-semibold">{status}</p>}
+        </div>
 
-          {/* Details Table */}
-          <div className="space-y-3 text-sm">
-            <div className="flex justify-between border-b border-rosegold-100 pb-2">
-              <span className="text-warmgrey">{t("receipt.name") || "Client Name"}:</span>
-              <span className="font-medium text-ink">{booking.customerName || "—"}</span>
+        <dl className="mt-4 divide-y divide-rule text-step-0">
+          {rows.map(([term, value]) => (
+            <div key={term} className="grid grid-cols-[minmax(6rem,38%)_1fr] gap-4 py-2.5">
+              <dt className="text-lash-soft">{term}</dt>
+              <dd className="text-right font-medium first-letter:uppercase">{value}</dd>
             </div>
-            <div className="flex justify-between border-b border-rosegold-100 pb-2">
-              <span className="text-warmgrey">{t("receipt.email") || "Email Address"}:</span>
-              <span className="font-medium text-ink">{booking.customerEmail || "—"}</span>
-            </div>
-            <div className="flex justify-between border-b border-rosegold-100 pb-2">
-              <span className="text-warmgrey">{t("receipt.phone") || "Phone Number"}:</span>
-              <span className="font-medium text-ink">{booking.customerPhone || "—"}</span>
-            </div>
-            <div className="flex justify-between border-b border-rosegold-100 pb-2">
-              <span className="text-warmgrey">{t("receipt.treatment") || "Selected Service"}:</span>
-              <span className="font-medium text-ink">{serviceName}</span>
-            </div>
-            <div className="flex justify-between border-b border-rosegold-100 pb-2">
-              <span className="text-warmgrey">{t("receipt.duration") || "Duration"}:</span>
-              <span className="font-medium text-ink">{serviceDuration} {t("services.minutes") || "Minutes"}</span>
-            </div>
-            <div className="flex justify-between border-b border-rosegold-100 pb-2">
-              <span className="text-warmgrey">{t("booking.dateTime") || "Date & Time:"}</span>
-              <span className="font-medium text-wine">{dateStr} {timeStr ? `(${timeStr})` : ""}</span>
-            </div>
-            <div className="flex justify-between pt-1 text-base">
-              <span className="font-display font-semibold text-ink">{t("receipt.balanceDue") || "Total Amount Due at Studio"}:</span>
-              <span className="font-display font-bold text-wine">€{servicePrice}</span>
-            </div>
-          </div>
+          ))}
+        </dl>
 
-          {/* Digital Stamp & Verification */}
-          <div className="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/50 p-4 text-center space-y-1">
-            <div className="flex items-center justify-center gap-1.5 text-emerald-800 font-semibold text-xs uppercase tracking-wider">
-              <ShieldCheck size={16} />
-              Digitally Verified & Authorized
-            </div>
-            <p className="text-[10px] text-emerald-700">
-              Sister Beauty Studio System Verification Token: <span className="font-mono">DIG-SIG-{refCode}</span>
-            </p>
-          </div>
+        <div className="mt-2 flex items-baseline justify-between border-t-2 border-lash pt-3">
+          <span className="font-semibold">{t("receipt.balanceDue")}</span>
+          <span className="font-display text-step-4 tabular">€{service?.price ?? 0}</span>
+        </div>
+        <p className="mt-3 pb-4 text-step--1 text-lash-soft">{t("receipt.policyText")}</p>
+        </div>
 
-          {/* Actions */}
-          {booking.status !== "cancelled" && (
-            <div className="flex gap-3 pt-2 print:hidden">
-              <button
-                onClick={handlePrint}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-wine py-3 text-xs font-semibold uppercase tracking-wider text-white shadow-md transition hover:bg-ink"
-              >
-                <Printer size={15} />
-                <span>{t("receipt.downloadPdf") || "Save Receipt"}</span>
+        {booking.status !== "cancelled" && (
+          <div className="px-6 pb-6 pt-2 sm:px-8 sm:pb-8 print:hidden">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button type="button" onClick={saveImage} disabled={saving} className={buttonClass("primary", "flex-1")}>
+                {saving ? t("receipt.saving") : t("receipt.saveImage")}
+              </button>
+              <button type="button" onClick={() => window.print()} className={buttonClass("secondary", "flex-1")}>
+                {t("receipt.print")}
               </button>
             </div>
-          )}
-        </div>
+            {saveFailed && <p role="alert" className="mt-3 text-step--1 text-error">{t("receipt.saveFailed")}</p>}
+          </div>
+        )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

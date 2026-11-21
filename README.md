@@ -26,7 +26,7 @@ Sister Beauty Studio is a bilingual appointment and studio-management platform f
 - Root/super-admin and additional admin accounts
 - Strong-password rules and forced first-login password changes
 - Authenticator-based password recovery
-- Password plus authenticator verification for admin sign-in
+- Password sign-in with an optional authenticator second factor (admins without one enrolled sign in with a password alone, so enrol every admin account)
 - Inactivity logout and rate-limited authentication endpoints
 - Audit logs retained for 90 days
 - Recurring availability generation with operating days and client buffers
@@ -166,7 +166,7 @@ The booking email flow is:
 
 ### Appointment reminders
 
-The reminder worker sends a reminder for confirmed appointments approximately 24 hours before their Rome-local start time. It uses an atomic claim so overlapping job runs do not send the same reminder twice.
+The reminder worker sends a reminder for pending and confirmed appointments approximately 24 hours before their Rome-local start time. It uses an atomic claim so overlapping job runs do not send the same reminder twice, and rescheduling an appointment makes it eligible for a fresh reminder about the new time.
 
 Run it manually with:
 

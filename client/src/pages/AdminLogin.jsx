@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Eye, EyeOff, Lock, User, Sparkles, ShieldCheck, CheckCircle2, AlertCircle, X, Smartphone, ArrowRight } from "lucide-react";
+import { Eye, EyeOff, Lock, User, ShieldCheck, CheckCircle2, AlertCircle, X, Smartphone, ArrowRight } from "lucide-react";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import { siteConfig } from "../config/siteConfig";
@@ -243,7 +243,6 @@ export default function AdminLogin() {
       <div className="rounded-3xl border border-rosegold-200 bg-white/90 p-8 shadow-xl backdrop-blur-md sm:p-10">
         <div className="text-center space-y-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-rosegold-200 bg-rosegold-50 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-wine shadow-xs">
-            <Sparkles size={13} className="text-wine" />
             Studio Administration
           </span>
           <h1 className="font-display text-3xl font-medium tracking-tight text-ink mt-2">

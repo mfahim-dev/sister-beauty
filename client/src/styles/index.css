@@ -4,6 +4,17 @@
 
 :root {
   color-scheme: light;
+  /* DESIGN.md tokens, as "R G B" so Tailwind can apply opacity. */
+  --c-porcelain: 246 246 244;
+  --c-surface: 255 255 255;
+  --c-sunken: 236 236 232;
+  --c-lash: 0 0 0;
+  --c-lash-soft: 85 85 90;
+  --c-patch: 206 200 244;
+  --c-patch-ink: 61 46 156;
+  --c-ok: 31 107 69;
+  --c-warn: 138 90 0;
+  --c-error: 179 38 30;
 }
 
 html {
@@ -13,17 +24,20 @@ html {
 body {
   margin: 0;
   min-width: 320px;
-  font-family:
-    Manrope,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
-  background:
-    radial-gradient(circle at top, rgba(255, 247, 245, 0.9), transparent 45%),
-    linear-gradient(180deg, #FBF3F0 0%, #fff 100%);
+  font-family: "Albert Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+  color: rgb(var(--c-lash));
+  background: rgb(var(--c-porcelain));
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3 {
+  letter-spacing: -0.01em;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 * {
@@ -37,8 +51,8 @@ a {
 }
 
 :focus-visible {
-  outline: 3px solid rgba(99, 38, 38, 0.75);
-  outline-offset: 3px;
+  outline: 2px solid rgb(var(--c-patch-ink));
+  outline-offset: 2px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -69,7 +83,6 @@ html, body {
   }
 }
 
-.PhoneInput,
 .react-datepicker-wrapper,
 .react-datepicker__input-container {
   width: 100% !important;
@@ -109,36 +122,32 @@ input[type="time"]::-webkit-datetime-edit-ampm-field {
 
 
 .react-datepicker {
-  font-family: 'Manrope', sans-serif;
-  border: 1px solid #f8d7d0;
-  border-radius: 1rem;
+  font-family: "Albert Sans", sans-serif;
+  border: 1px solid rgb(var(--c-lash) / 0.14);
+  border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 10px 30px rgba(43, 35, 32, 0.08);
 }
 
 .react-datepicker__header {
-  background-color: #FBF3F0;
-  border-bottom: 1px solid #f8d7d0;
+  background-color: rgb(var(--c-surface));
+  border-bottom: 1px solid rgb(var(--c-lash) / 0.14);
 }
 
 .react-datepicker__day--selected,
 .react-datepicker__day--keyboard-selected {
-  background-color: #7A3B41 !important;
+  background-color: rgb(var(--c-lash)) !important;
   color: white;
+  border-radius: 8px;
 }
 
 .react-datepicker__day:hover {
-  background-color: #f8d7d0;
+  background-color: rgb(var(--c-patch));
+  border-radius: 8px;
 }
 
 .react-datepicker__day--today {
-  font-weight: 600;
-  color: #7A3B41;
-}
-
-.PhoneInput {
-  display: flex;
-  align-items: center;
+  font-weight: 700;
+  color: rgb(var(--c-patch-ink));
 }
 
 .PhoneInputInput {
@@ -155,26 +164,15 @@ input[type="time"]::-webkit-datetime-edit-ampm-field {
   box-shadow: none;
 }
 
-.PhoneInputCountrySelect {
-  margin-right: 0.5rem;
-}
 
 select.custom-select {
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237A3B41' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000000' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 1rem center;
   background-size: 1.1rem;
   padding-right: 2.75rem;
-}
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
 }
 
 /* Single-Page Clean PDF Print Styles */
@@ -213,7 +211,7 @@ select.custom-select {
     max-height: 95vh !important;
     margin: 0 !important;
     padding: 24px !important;
-    border: 1px solid #e8d0cb !important;
+    border: 1px solid #ccc !important;
     border-radius: 16px !important;
     box-shadow: none !important;
     background: #ffffff !important;
@@ -224,5 +222,25 @@ select.custom-select {
 
   .print\:hidden {
     display: none !important;
+  }
+}
+
+/* Lash map: lashes draw in from the inner to the outer corner, once. */
+.lashmap-lash {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: lashmap-draw 420ms ease-out forwards;
+}
+
+@keyframes lashmap-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lashmap-lash {
+    animation: none;
+    stroke-dashoffset: 0;
   }
 }

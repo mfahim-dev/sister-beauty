@@ -45,7 +45,7 @@ import {
   Shield,
   ShieldCheck,
   Smartphone,
-  Sparkles,
+  ScanEye,
   Store,
   Trash2,
   UserCheck,
@@ -220,6 +220,7 @@ export default function AdminDashboard() {
     descriptionIt: "",
     price: "",
     durationMinutes: "",
+    category: "lashes",
   });
   const [serviceStatus, setServiceStatus] = useState("");
   const [translating, setTranslating] = useState(false);
@@ -232,6 +233,7 @@ export default function AdminDashboard() {
     descriptionIt: "",
     price: "",
     durationMinutes: "",
+    category: "lashes",
   });
   const [confirmServiceAction, setConfirmServiceAction] = useState(null);
 
@@ -414,6 +416,7 @@ export default function AdminDashboard() {
           it: newService.descriptionIt,
         },
         type: "service",
+        category: newService.category,
         price: Number(newService.price),
         durationMinutes: Number(newService.durationMinutes),
       });
@@ -425,6 +428,7 @@ export default function AdminDashboard() {
         descriptionIt: "",
         price: "",
         durationMinutes: "",
+        category: "lashes",
       });
       loadServices();
     } catch (err) {
@@ -478,6 +482,7 @@ export default function AdminDashboard() {
           en: editingService.descriptionEn,
           it: editingService.descriptionIt,
         },
+        category: editingService.category,
         price: Number(editingService.price),
         durationMinutes: Number(editingService.durationMinutes),
       });
@@ -489,6 +494,7 @@ export default function AdminDashboard() {
         descriptionIt: "",
         price: "",
         durationMinutes: "",
+        category: "lashes",
       });
       loadServices();
     } catch (err) {
@@ -570,6 +576,7 @@ export default function AdminDashboard() {
       descriptionIt: service.description?.it || "",
       price: service.price || "",
       durationMinutes: service.durationMinutes || "",
+      category: service.category || "other",
     });
   };
 
@@ -634,7 +641,7 @@ export default function AdminDashboard() {
 
   const primaryStats = [
     { label: "Bookings", value: bookings.length, icon: ClipboardList },
-    { label: "Services", value: services.length, icon: Sparkles },
+    { label: "Services", value: services.length, icon: ScanEye },
     { label: "Open Slots", value: slots.filter((s) => !s.isBooked).length, icon: CalendarDays },
   ];
 
@@ -753,7 +760,7 @@ export default function AdminDashboard() {
 
   const sidebarItems = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
-    { id: "services", label: "Services", icon: Sparkles },
+    { id: "services", label: "Services", icon: ScanEye },
     { id: "slots", label: "Slots", icon: CalendarDays },
     { id: "bookings", label: "Bookings", icon: ClipboardList },
     { id: "analytics", label: "Analytics", icon: BarChart3 },
@@ -882,6 +889,18 @@ export default function AdminDashboard() {
                     className={inputClass}
                     required
                   />
+                </div>
+                <div>
+                  <label className={labelClass}>Category</label>
+                  <select
+                    value={newService.category}
+                    onChange={(e) => setNewService({ ...newService, category: e.target.value })}
+                    className={`${inputClass} custom-select`}
+                  >
+                    <option value="lashes">Lashes</option>
+                    <option value="brows">Brows</option>
+                    <option value="other">Other</option>
+                  </select>
                 </div>
                 <div className="sm:col-span-2">
                   <motion.button
@@ -1062,6 +1081,18 @@ export default function AdminDashboard() {
                             className={inputClass}
                             required
                           />
+                        </div>
+                        <div>
+                          <label className={labelClass}>Category</label>
+                          <select
+                            value={editingService.category}
+                            onChange={(e) => setEditingService({ ...editingService, category: e.target.value })}
+                            className={`${inputClass} custom-select`}
+                          >
+                            <option value="lashes">Lashes</option>
+                            <option value="brows">Brows</option>
+                            <option value="other">Other</option>
+                          </select>
                         </div>
                         <div className="sm:col-span-2 flex gap-3">
                           <button
@@ -1581,7 +1612,7 @@ export default function AdminDashboard() {
                 {
                   label: "Top Service",
                   value: topServiceName,
-                  icon: Sparkles,
+                  icon: ScanEye,
                   accent: "#8a3b4f",
                   bg: "from-rosegold-50 to-white",
                   small: true,
@@ -2432,7 +2463,7 @@ export default function AdminDashboard() {
           >
             <div className="rounded-3xl border border-rosegold-200 bg-white/90 p-8 shadow-sm backdrop-blur space-y-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-rosegold-100/70 px-3.5 py-1 text-xs font-bold text-wine uppercase tracking-wider">
-                <Sparkles size={13} /> Studio Management Portal
+                Studio Management Portal
               </span>
               <h1 className="font-display text-3xl font-medium text-ink mt-2">
                 Welcome back, <span className="text-wine font-semibold">{user?.username || "Admin"}</span>

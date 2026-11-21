@@ -1,274 +1,159 @@
-import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Sparkles,
-  ShieldCheck,
-  ArrowRight,
-  Star,
-} from "lucide-react";
-import api from "../api/axios";
-import LashCurl from "../components/LashCurl";
+import { useTranslation } from "react-i18next";
+import LashMap from "../components/ui/LashMap";
+import { Button, Container, PriceList } from "../components/ui";
+import useServices, { groupByCategory } from "../hooks/useServices";
+import { siteConfig, mapsUrl, whatsappUrl } from "../config/siteConfig";
+import { hoursRows, todaysHours } from "../utils/hours";
 
-const heroSlides = [
-  {
-    id: "lashes",
-    image: "/images/hero/lash-extensions.webp",
-    badge: { en: "Signature Lash Artistry", it: "Arte Delle Ciglia di Lusso" },
-    title: {
-      en: "Effortless Elegance, Tailored to Your Eyes",
-      it: "Eleganza Naturale, Creata per i Tuoi Occhi",
-    },
-    subtitle: {
-      en: "Premium weightless lash extensions designed to enhance your natural beauty with precision care in Rome.",
-      it: "Extension ciglia leggerissime di alta qualità, progettate per esaltare la tua bellezza a Roma.",
-    },
-    ctaText: { en: "Book Lash Session", it: "Prenota Ciglia" },
-    ctaPath: "/booking",
-  },
-  {
-    id: "brows",
-    image: "/images/hero/brow-lamination.webp",
-    badge: { en: "Brow Lamination & Lift", it: "Laminazione & Shape Sopracciglia" },
-    title: {
-      en: "Fluffy, Perfectly Sculpted Brows That Last",
-      it: "Sopracciglia Folte e Scolpite che Durano a Lungo",
-    },
-    subtitle: {
-      en: "Transform sparse or unruly brows with our nourishing lamination treatment for a flawless everyday look.",
-      it: "Trasforma le tue sopracciglia con il nostro trattamento nutrizionale per uno sguardo impeccabile.",
-    },
-    ctaText: { en: "Explore Lamination", it: "Scopri Laminazione" },
-    ctaPath: "/services",
-  },
-  {
-    id: "studio",
-    image: "/images/hero/studio-sanctuary.webp",
-    badge: { en: "Boutique Private Studio", it: "Studio Privato di Lusso" },
-    title: {
-      en: "Your Private Beauty Sanctuary in Rome",
-      it: "Il Tuo Rifugio Privato di Bellezza a Roma",
-    },
-    subtitle: {
-      en: "Relax in our peaceful studio environment equipped with medical-grade hygiene and individual care.",
-      it: "Rilassati nel nostro studio esclusivo con i più alti standard di igiene e cura personalizzata.",
-    },
-    ctaText: { en: "View Available Slots", it: "Vedi Orari Disponibili" },
-    ctaPath: "/booking",
-  },
-];
+const PRICES_PER_CATEGORY = 4;
 
 export default function Home() {
   const { t, i18n } = useTranslation();
-  const [services, setServices] = useState([]);
-  const [currentSlide, setCurrentSlide] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
   const lang = i18n.language === "it" ? "it" : "en";
-
-  useEffect(() => {
-    api
-      .get("/services")
-      .then((res) => setServices(res.data.slice(0, 3)))
-      .catch(() => setServices([]));
-  }, []);
-
-  // Auto-slide every 5.5 seconds unless user hovers or interacts
-  useEffect(() => {
-    if (isPaused) return;
-    const interval = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
-    }, 5500);
-    return () => clearInterval(interval);
-  }, [isPaused]);
-
-  const handleNext = () => {
-    setCurrentSlide((prev) => (prev + 1) % heroSlides.length);
-  };
-
-  const handlePrev = () => {
-    setCurrentSlide((prev) => (prev - 1 + heroSlides.length) % heroSlides.length);
-  };
-
-  const activeSlide = heroSlides[currentSlide];
+  const { services, loading, error } = useServices();
+  const groups = groupByCategory(services);
+  const today = todaysHours();
 
   return (
-    <div className="space-y-16 pb-16 lg:space-y-24 lg:pb-24">
-      {/* Dynamic Hero Banner Slider */}
-      <section
-        className="relative mx-auto w-full max-w-[1920px] px-4 pt-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 2xl:px-16"
-        onMouseEnter={() => setIsPaused(true)}
-        onMouseLeave={() => setIsPaused(false)}
-      >
-        <div className="relative min-h-[580px] overflow-hidden rounded-3xl border border-rosegold-200 bg-gradient-to-br from-rosegold-50 via-white to-rosegold-100/60 shadow-xl sm:min-h-[620px] lg:min-h-[660px] xl:min-h-[700px] 2xl:min-h-[740px]">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeSlide.id}
-              initial={false}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.4 }}
-              className="grid min-h-[580px] grid-cols-1 gap-8 p-6 sm:min-h-[620px] sm:p-10 lg:min-h-[660px] xl:min-h-[700px] 2xl:min-h-[740px] lg:grid-cols-12 lg:items-center lg:p-12 xl:p-16"
-            >
-              {/* Left Column: Copy & Actions */}
-              <div className="z-10 flex flex-col justify-center space-y-6 lg:col-span-7 xl:space-y-8">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-rosegold-200 bg-white/90 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-wine shadow-xs backdrop-blur xl:text-xs xl:px-4 xl:py-1.5">
-                    <Sparkles size={13} className="text-wine" />
-                    {activeSlide.badge[lang]}
-                  </span>
-                </div>
+    <>
+      {/* Hero: the lash map is the one loud thing on the page. */}
+      <section className="border-b border-rule">
+        <Container className="grid gap-8 pb-14 pt-8 md:grid-cols-12 md:items-center md:gap-10 md:pb-24 md:pt-16">
+          <figure className="md:order-2 md:col-span-7">
+            <LashMap className="mx-auto w-full max-w-[640px] text-lash" />
+            <figcaption className="mx-auto mt-2 max-w-sm text-center text-step--1 text-lash-soft">
+              {t("home.mapCaption")}
+            </figcaption>
+          </figure>
 
-                <h1 className="font-display text-4xl font-medium tracking-tight text-ink sm:text-5xl lg:text-6xl xl:text-6xl 2xl:text-7xl leading-[1.1]">
-                  {activeSlide.title[lang]}
-                </h1>
+          <div className="md:order-1 md:col-span-5">
+            <h1 className="font-display text-step-5 md:text-step-6 lg:text-step-7">{t("home.heroTitle")}</h1>
+            <p className="mt-5 max-w-prose text-step-1 text-lash-soft md:text-step-2 md:leading-snug">{t("home.heroLead")}</p>
+            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Button to="/booking">{t("common.bookAppointment")}</Button>
+              <Button to="/services" variant="quiet">{t("common.seePrices")}</Button>
+            </div>
+            <p className="mt-8 text-step-0 text-lash-soft">
+              <a href={mapsUrl()} target="_blank" rel="noopener noreferrer" className="text-lash hover:underline">
+                {siteConfig.shortAddress}
+              </a>
+              <br />
+              {today
+                ? t("home.openToday", { open: today.open, close: today.close })
+                : t("home.closedToday")}
+            </p>
+          </div>
+        </Container>
+      </section>
 
-                <LashCurl className="h-8 w-36 xl:h-10 xl:w-44 text-wine" delay={0.2} />
+      {/* Prices */}
+      <section aria-labelledby="prices-title" className="py-14 md:py-24">
+        <Container>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 id="prices-title" className="font-display text-step-4 md:text-step-5">{t("home.pricesTitle")}</h2>
+              <p className="mt-2 text-step-1 text-lash-soft">{t("home.pricesLead")}</p>
+            </div>
+            <Button to="/services" variant="quiet">{t("home.fullMenu")}</Button>
+          </div>
 
-                <p className="max-w-xl text-base leading-relaxed text-warmgrey sm:text-lg xl:text-xl xl:max-w-2xl">
-                  {activeSlide.subtitle[lang]}
-                </p>
+          {loading && <div className="mt-10 h-48 animate-pulse rounded-panel bg-sunken" aria-hidden="true" />}
+          {error && <p className="mt-10 text-step-1 text-lash-soft">{t("home.pricesError")}</p>}
 
-                <div className="flex flex-wrap items-center gap-4 pt-2">
-                  <Link to={activeSlide.ctaPath}>
-                    <motion.button
-                      whileHover={{ scale: 1.03 }}
-                      whileTap={{ scale: 0.97 }}
-                      className="inline-flex items-center gap-2 rounded-full bg-wine px-7 py-3.5 xl:px-8 xl:py-4 text-sm xl:text-base font-medium text-white shadow-md transition hover:bg-ink"
-                    >
-                      <span>{activeSlide.ctaText[lang]}</span>
-                      <ArrowRight size={16} />
-                    </motion.button>
-                  </Link>
-
-                  <Link to="/services">
-                    <button className="rounded-full border border-rosegold-200 bg-white/80 px-6 py-3.5 xl:px-7 xl:py-4 text-sm xl:text-base font-medium text-ink transition hover:border-wine hover:text-wine">
-                      {t("home.viewAll") || "View Menu"}
-                    </button>
-                  </Link>
-                </div>
-
-                {/* Trust Badges */}
-                <div className="flex flex-wrap items-center gap-6 pt-4 text-xs xl:text-sm text-warmgrey">
-                  <div className="flex items-center gap-1.5">
-                    <div className="flex text-amber-500">
-                      {[...Array(5)].map((_, i) => (
-                        <Star key={i} size={14} fill="currentColor" />
-                      ))}
-                    </div>
-                    <span className="font-medium text-ink">{t("home.starRating") || "5.0 Star Rating"}</span>
-                  </div>
-                  <span className="hidden sm:inline">•</span>
-                  <div className="flex items-center gap-1.5">
-                    <ShieldCheck size={15} className="text-emerald-700" />
-                    <span>{t("home.certifiedSpecialist") || "Certified Lash & Brow Specialist"}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right Column: Hero Visual Artwork */}
-              <div className="relative flex items-center justify-center lg:col-span-5">
-                <div className="relative w-full max-w-md xl:max-w-lg 2xl:max-w-xl overflow-hidden rounded-2xl border-2 border-white/80 shadow-2xl transition-transform duration-500 hover:scale-[1.01]">
-                  <img
-                    src={activeSlide.image}
-                    alt={activeSlide.title[lang]}
-                    loading="eager"
-                    fetchPriority="high"
-                    decoding="sync"
-                    className="h-80 w-full object-cover sm:h-96 lg:h-[440px] xl:h-[480px] 2xl:h-[540px]"
+          {!loading && !error && (
+            <div className="mt-10 grid gap-12 md:grid-cols-2 md:gap-16">
+              {groups.slice(0, 2).map(({ category, items }) => (
+                <div key={category}>
+                  <h3 className="mb-2 text-step-1 font-semibold">{t(`common.categories.${category}`)}</h3>
+                  <PriceList
+                    items={items.slice(0, PRICES_PER_CATEGORY)}
+                    lang={lang}
+                    minutesLabel={t("common.minutes")}
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-ink/30 via-transparent to-transparent" />
                 </div>
-              </div>
-            </motion.div>
-          </AnimatePresence>
+              ))}
+            </div>
+          )}
+        </Container>
+      </section>
 
-          {/* Navigation Controls: Arrows & Dots */}
-          <div className="absolute bottom-5 right-6 z-20 flex items-center gap-3 sm:bottom-8 sm:right-10 xl:bottom-10 xl:right-14">
-            <button
-              onClick={handlePrev}
-              className="flex h-10 w-10 xl:h-12 xl:w-12 items-center justify-center rounded-full border border-rosegold-200 bg-white/90 text-ink shadow-sm transition hover:bg-wine hover:text-white"
-              aria-label="Previous slide"
-            >
-              <ChevronLeft size={18} />
-            </button>
+      {/* Before you come: practical advice, not features. */}
+      <section aria-labelledby="before-title" className="bg-sunken py-14 md:py-24">
+        <Container className="grid gap-8 md:grid-cols-12">
+          <h2 id="before-title" className="font-display text-step-4 md:col-span-4 md:text-step-5">{t("home.beforeTitle")}</h2>
+          <ul className="space-y-6 md:col-span-8">
+            {t("home.before", { returnObjects: true }).map((line) => (
+              <li key={line} className="max-w-prose border-l-2 border-lash pl-5 text-step-1 md:text-step-2 md:leading-snug">
+                {line}
+              </li>
+            ))}
+          </ul>
+        </Container>
+      </section>
 
-            {/* Dots */}
-            <div className="flex items-center gap-2 px-2">
-              {heroSlides.map((slide, idx) => (
-                <button
-                  key={slide.id}
-                  onClick={() => setCurrentSlide(idx)}
-                  className={`h-2.5 transition-all duration-300 ${
-                    idx === currentSlide
-                      ? "w-8 rounded-full bg-wine"
-                      : "w-2.5 rounded-full bg-rosegold-200 hover:bg-warmgrey"
-                  }`}
-                  aria-label={`Go to slide ${idx + 1}`}
+      {siteConfig.gallery.length > 0 && (
+        <section aria-labelledby="gallery-title" className="py-14 md:py-24">
+          <Container>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <h2 id="gallery-title" className="font-display text-step-4 md:text-step-5">{t("home.galleryTitle")}</h2>
+              <a href={siteConfig.instagramUrl} target="_blank" rel="noopener noreferrer" className="text-step-0 font-semibold underline decoration-rule underline-offset-[6px] hover:decoration-lash">
+                {t("home.followUs")}
+              </a>
+            </div>
+            <div className="mt-10 grid grid-cols-2 gap-2 md:grid-cols-3">
+              {siteConfig.gallery.slice(0, 6).map((photo) => (
+                <img
+                  key={photo.src}
+                  src={photo.src}
+                  alt={photo.alt?.[lang] || ""}
+                  loading="lazy"
+                  className="aspect-[4/5] w-full object-cover"
                 />
               ))}
             </div>
+          </Container>
+        </section>
+      )}
 
-            <button
-              onClick={handleNext}
-              className="flex h-10 w-10 xl:h-12 xl:w-12 items-center justify-center rounded-full border border-rosegold-200 bg-white/90 text-ink shadow-sm transition hover:bg-wine hover:text-white"
-              aria-label="Next slide"
-            >
-              <ChevronRight size={18} />
-            </button>
+      {/* Visit */}
+      <section aria-labelledby="visit-title" className="py-14 md:py-24">
+        <Container className="grid gap-10 md:grid-cols-12">
+          <div className="md:col-span-4">
+            <h2 id="visit-title" className="font-display text-step-4 md:text-step-5">{t("home.visitTitle")}</h2>
           </div>
-        </div>
-      </section>
-
-      {/* Featured Services Section */}
-      <section className="mx-auto max-w-[1920px] px-4 sm:px-6 md:px-8 lg:px-10 xl:px-12 2xl:px-16">
-        <div className="grid gap-8 md:gap-10 lg:grid-cols-12 lg:items-start xl:gap-12">
-          <div className="space-y-4 lg:col-span-4 xl:col-span-4">
-            <span className="text-xs font-semibold uppercase tracking-[0.3em] text-warmgrey">
-              {t("home.popularTreatments") || "Popular Treatments"}
-            </span>
-            <h2 className="font-display text-3xl font-medium text-ink sm:text-4xl xl:text-5xl">
-              {t("home.featuredTitle") || "Featured Studio Services"}
-            </h2>
-            <p className="text-warmgrey xl:text-lg">
-              {t("home.featuredDesc") || "Explore our most requested beauty treatments in Rome, crafted with premium hypoallergenic materials."}
+          <div className="text-step-1 md:col-span-4">
+            <p>{siteConfig.address}</p>
+            <p className="mt-4 flex flex-col gap-1">
+              <a href={mapsUrl()} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-rule underline-offset-[6px] hover:decoration-lash">
+                {t("contact.openMaps")}
+              </a>
+              <a href={whatsappUrl()} target="_blank" rel="noopener noreferrer" className="font-semibold underline decoration-rule underline-offset-[6px] hover:decoration-lash">
+                WhatsApp
+              </a>
             </p>
-            <Link to="/services" className="inline-flex items-center gap-2 font-medium text-wine underline underline-offset-4 xl:text-lg">
-              <span>{t("home.exploreAll") || "Explore All Treatments"}</span>
-              <ArrowRight size={16} />
-            </Link>
           </div>
-
-          <div className="grid gap-5 sm:grid-cols-2 lg:col-span-8 2xl:grid-cols-3 xl:gap-6">
-            {services.map((service) => (
-              <motion.div
-                key={service._id}
-                whileHover={{ y: -4 }}
-                className="flex flex-col justify-between rounded-2xl border border-rosegold-200 bg-white/80 p-6 xl:p-8 shadow-sm backdrop-blur"
-              >
-                <div>
-                  <h3 className="font-display text-xl xl:text-2xl text-ink">
-                    {service.name?.[lang]}
-                  </h3>
-                  <p className="mt-2 text-sm xl:text-base text-warmgrey line-clamp-3">
-                    {service.description?.[lang]}
-                  </p>
-                </div>
-                <div className="mt-6 flex items-center justify-between border-t border-rosegold-100 pt-4">
-                  <span className="font-display text-lg xl:text-xl font-medium text-wine">
-                    €{service.price}
-                  </span>
-                  <span className="text-xs xl:text-sm text-warmgrey">
-                    {service.durationMinutes} {t("home.min") || "min"}
-                  </span>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        </div>
+          <table className="w-full max-w-xs self-start text-step-0 md:col-span-4">
+            <caption className="sr-only">{t("contact.hoursTitle")}</caption>
+            <tbody>
+              {hoursRows(lang).map((row) => (
+                <tr key={row.day} className="border-b border-rule">
+                  <th scope="row" className="py-2 pr-4 text-left font-normal capitalize text-lash-soft">{row.name}</th>
+                  <td className="py-2 text-right tabular">
+                    {row.open ? `${row.open}–${row.close}` : t(row.note === "byRequest" ? "common.byRequest" : "common.closed")}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Container>
+        <Container className="mt-14">
+          <Link to="/booking" className="group block border-t-2 border-lash pt-6">
+            <span className="font-display text-step-5 md:text-step-7">{t("common.bookAppointment")}</span>
+            <span className="mt-2 block text-step-1 text-lash-soft group-hover:text-lash">{t("booking.lead")}</span>
+          </Link>
+        </Container>
       </section>
-    </div>
+    </>
   );
 }
